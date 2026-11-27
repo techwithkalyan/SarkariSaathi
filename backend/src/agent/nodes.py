@@ -12,11 +12,6 @@ def standardize_state_name(state_name: str) -> str:
     """Basic standardization of state names"""
     return state_name.strip().title()
 
-def get_state_portal_link(scheme_id: str, state_name: str) -> str:
-    """Mock database lookup for state-specific portals"""
-    # In a real app, you'd look this up in a DB table
-    state_normalized = state_name.lower().replace(" ", "")
-    return f"https://{state_normalized}.gov.in/apply/{scheme_id}"
 
 async def normalize_profile(state: AgentState) -> AgentState:
     """Validate and standardize profile fields"""
@@ -47,40 +42,44 @@ async def match_schemes(state: AgentState) -> AgentState:
     return state
 
 async def generate_response(state: AgentState) -> AgentState:
-    """Use Groq to create friendly, localized output or answer questions"""
-    from src.llm.groq_client import generate_summary
-    
-    LANGUAGE_MAP = {
-        "en": "English", "hi": "Hindi", "te": "Telugu", "ta": "Tamil", 
-        "kn": "Kannada", "mr": "Marathi", "ml": "Malayalam", "gu": "Gujarati", 
-        "or": "Odia", "pa": "Punjabi", "bn": "Bengali", "ur": "Urdu", 
-        "mni": "Manipuri", "as": "Assamese"
-    }
-    full_language = LANGUAGE_MAP.get(state["language"], "English")
+    """Answer in code, from the match set: a fixed summary or a fixed reply.
 
-    summary = generate_summary(
+    Nothing here is model-generated, so an answer cannot come back in a
+    language other than the one asked for, and there is no placeholder text to
+    fall back to. Follow-up questions become a structured `reply` that the
+    frontend writes out with its own dictionaries.
+    """
+    from src.agent.replies import build_reply, detect_intent
+    from src.agent.summary import build_summary
+
+    message = (state.get("message") or "").strip()
+    summary = build_summary(
         schemes=state["matched_schemes"],
         profile=state["profile"],
-        language=full_language,
-        message=state.get("message")
+        language=state["language"],
     )
-    
-    state["response"] = {
+
+    response = {
         "schemes": state["matched_schemes"],
         "total_matched": len(state["matched_schemes"]),
         "summary_en": summary["en"],
-        "summary_local": summary.get("local", summary["en"])
+        "summary_local": summary.get("local", summary["en"]),
     }
-    
+
+    if message:
+        response["reply"] = build_reply(detect_intent(message), state["matched_schemes"])
+
+    state["response"] = response
     return state
 
 async def locate_portals(state: AgentState) -> AgentState:
-    """Add state-specific portal links"""
+    """Attach the official application portal link for every matched scheme"""
     state_name = state["profile"]["state"]
-    
+
+    from src.eligibility.portals import portal_link
+
     for scheme in state["response"]["schemes"]:
-        # Fetch state-specific application portal
-        scheme["apply_link"] = get_state_portal_link(scheme["scheme_id"], state_name)
+        scheme["apply_link"] = portal_link(scheme)
         scheme["state_specific"] = state_name
-    
+
     return state

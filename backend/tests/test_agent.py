@@ -1,7 +1,7 @@
 import pytest
 from src.agent.graph import normalize_profile, AgentState
 
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_normalize_profile():
     state = AgentState(
         user_id="123",
@@ -21,7 +21,7 @@ async def test_normalize_profile():
     new_state = await normalize_profile(state)
     assert new_state["profile"]["state"] == "Andhra Pradesh"
     
-@pytest.mark.asyncio
+@pytest.mark.anyio
 async def test_normalize_profile_missing_field():
     state = AgentState(
         user_id="123",

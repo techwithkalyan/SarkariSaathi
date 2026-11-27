@@ -1,3 +1,4 @@
+
 name: Deploy Backend (Cloud Run)
 
 on:
@@ -43,5 +44,4 @@ jobs:
             --allow-unauthenticated \
             --service-account "${{ env.RUNTIME_SA }}" \
             --memory 2Gi --cpu 2 --timeout 300 \
-            --set-env-vars "^##^GCP_PROJECT_ID=${{ env.GCP_PROJECT }}##FIRESTORE_DATABASE=(default)##VECTOR_DISTANCE=COSINE##GROQ_MODEL=llama-3.1-8b-instant" \
-            --set-secrets "GROQ_API_KEY=groq-api-key:latest"
+            --set-env-vars "^##^GCP_PROJECT_ID=${{ env.GCP_PROJECT }}##FIRESTORE_DATABASE=(default)##VECTOR_DISTANCE=COSINE"

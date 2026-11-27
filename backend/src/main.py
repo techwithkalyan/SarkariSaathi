@@ -18,12 +18,34 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-import asyncio
-
+# Firestore resolution blocks for seconds when credentials are missing, and the
+# first check also pays for one-time imports and graph compilation. Both happen
+# before the app accepts requests, so no citizen's first check pays for them.
 @app.on_event("startup")
 async def startup():
-    """Warm up Firestore client + embedder"""
-    asyncio.create_task(init_firestore())
+    """Warm the database client, the matcher and the agent graph."""
+    await init_firestore()
+
+    from src.agent.graph import run_agent
+
+    try:
+        await run_agent(
+            user_id="startup-warmup",
+            language="en",
+            profile={
+                "age": "18-25",
+                "monthly_income": "10000",
+                "state": "Bihar",
+                "occupation": "farmer",
+                "gender": "Female",
+                "family_size": 4,
+                "has_land": False,
+                "land_size_acres": 0,
+            },
+            message=None,
+        )
+    except Exception as e:                      # noqa: BLE001 - warm-up is best effort
+        print(f"[startup] warm-up check skipped: {e}")
 
 # Mount routes at root AND under /api (Firebase Hosting rewrites /api/** -> Cloud Run)
 for _r in (health.router, chat.router, webhook.router):

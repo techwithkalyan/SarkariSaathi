@@ -10,7 +10,7 @@ class UserProfile(BaseModel):
     monthly_income: Union[str, int]  # User inputs raw number like 15000
     state: str  # "Andhra Pradesh" etc
     occupation: str  # "farmer" | "student" | "laborer" | etc
-    caste: str  # "General" | "OBC" | "SC" | "ST" | "Minority"
+    gender: Optional[str] = None  # "female" | "male" | "other"
     family_size: int = 1
     has_land: bool = False
     land_size_acres: float = 0.0
@@ -56,14 +56,6 @@ async def chat_endpoint(request: ChatRequest) -> ChatResponse:
     Main endpoint. Takes user profile, returns matched schemes.
     """
     try:
-        LANGUAGE_MAP = {
-            "en": "English", "hi": "Hindi", "te": "Telugu", "ta": "Tamil", 
-            "kn": "Kannada", "mr": "Marathi", "ml": "Malayalam", "gu": "Gujarati", 
-            "or": "Odia", "pa": "Punjabi", "bn": "Bengali", "ur": "Urdu", 
-            "mni": "Manipuri", "as": "Assamese"
-        }
-        full_language = LANGUAGE_MAP.get(request.language, "English")
-        
         # Run agent graph
         result = await run_agent(
             user_id=request.user_id,

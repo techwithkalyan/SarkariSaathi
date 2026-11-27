@@ -5,6 +5,7 @@
     "description": "Housing scheme for rural poor to construct pucca houses with basic amenities.",
     "benefit_amount": "120000",
     "eligibility_rules": {
+      "age_min": 18,
       "income_max": "10-25k",
       "occupations": ["farmer", "laborer", "unorganized sector"],
       "states": ["all"],
@@ -27,6 +28,7 @@
     "description": "Financial support of ₹6,000 per year for landholding farmers.",
     "benefit_amount": "6000",
     "eligibility_rules": {
+      "age_min": 18,
       "income_max": "50k+",
       "occupations": ["farmer"],
       "states": ["all"],
@@ -70,6 +72,7 @@
     "description": "Micro-credit facility for street vendors to resume their livelihoods with working capital loan up to ₹10,000.",
     "benefit_amount": "10000",
     "eligibility_rules": {
+      "age_min": 18,
       "income_max": "0-10k",
       "occupations": ["vendor", "street vendor", "unorganized sector"],
       "states": ["all"]
@@ -91,9 +94,11 @@
     "description": "Maternity benefit program providing ₹5,000 to pregnant and lactating mothers for first living child.",
     "benefit_amount": "5000",
     "eligibility_rules": {
+      "age_min": 19,
       "income_max": "10-25k",
       "occupations": ["all"],
-      "states": ["all"]
+      "states": ["all"],
+      "gender": ["female"]
     },
     "state_list": ["all"],
     "required_documents": ["Aadhaar", "Bank Account", "MCP Card"],
@@ -112,6 +117,7 @@
     "description": "Bank loans between ₹10 lakh and ₹1 Crore to at least one SC or ST borrower and at least one woman borrower per bank branch for setting up a greenfield enterprise.",
     "benefit_amount": "1000000",
     "eligibility_rules": {
+      "age_min": 18,
       "income_max": "50k+",
       "occupations": ["business", "entrepreneur"],
       "states": ["all"]
@@ -135,7 +141,8 @@
     "eligibility_rules": {
       "income_max": "50k+",
       "occupations": ["all"],
-      "states": ["all"]
+      "states": ["all"],
+      "gender": ["female"]
     },
     "state_list": ["all"],
     "required_documents": ["Girl child birth certificate", "Guardian Aadhaar"],
@@ -153,10 +160,19 @@
     "name": "Kanyashree Prakalpa (West Bengal)",
     "description": "Conditional cash transfer scheme to improve the life and status of girls by helping them pursue higher studies.",
     "benefit_amount": "25000",
-    "eligibility_rules": {
+        "eligibility_rules": {
+      "age_min": 13,
+      "age_max": 18,
       "income_max": "10-25k",
-      "occupations": ["student"],
-      "states": ["West Bengal"]
+      "occupations": [
+        "student"
+      ],
+      "states": [
+        "West Bengal"
+      ],
+      "gender": [
+        "female"
+      ]
     },
     "state_list": ["West Bengal"],
     "required_documents": ["Birth Certificate", "Unmarried Certificate", "Bank Account"],
@@ -175,6 +191,7 @@
     "description": "Agriculture investment support scheme providing ₹5,000 per acre per season to farmers.",
     "benefit_amount": "5000",
     "eligibility_rules": {
+      "age_min": 18,
       "income_max": "50k+",
       "occupations": ["farmer"],
       "states": ["Telangana"],
@@ -197,6 +214,8 @@
     "description": "Life insurance scheme of ₹2 lakhs for death due to any reason, premium of ₹436 per annum.",
     "benefit_amount": "200000",
     "eligibility_rules": {
+      "age_min": 18,
+      "age_max": 50,
       "income_max": "50k+",
       "occupations": ["all"],
       "states": ["all"]
@@ -218,6 +237,7 @@
     "description": "Guarantees 100 days of wage employment in a financial year to a rural household whose adult members volunteer to do unskilled manual work.",
     "benefit_amount": "daily_wage",
     "eligibility_rules": {
+      "age_min": 18,
       "income_max": "0-10k",
       "occupations": ["laborer", "unemployed"],
       "states": ["all"]
@@ -239,6 +259,8 @@
     "description": "Pension scheme focused on the unorganized sector workers, guaranteeing a minimum pension of ₹1,000 to ₹5,000 per month.",
     "benefit_amount": "1000_5000_pm",
     "eligibility_rules": {
+      "age_min": 18,
+      "age_max": 40,
       "income_max": "10-25k",
       "occupations": ["laborer", "vendor", "unorganized sector"],
       "states": ["all"]
@@ -260,6 +282,7 @@
     "description": "Conferment of ownership rights to residents of unauthorized colonies in Delhi.",
     "benefit_amount": "property_rights",
     "eligibility_rules": {
+      "age_min": 18,
       "income_max": "50k+",
       "occupations": ["all"],
       "states": ["Delhi"]
@@ -281,9 +304,11 @@
     "description": "Financial assistance of ₹2,000 per month to the woman head of a household.",
     "benefit_amount": "2000",
     "eligibility_rules": {
+      "age_min": 18,
       "income_max": "25-50k",
       "occupations": ["all"],
-      "states": ["Karnataka"]
+      "states": ["Karnataka"],
+      "gender": ["female"]
     },
     "state_list": ["Karnataka"],
     "required_documents": ["Aadhaar", "BPL/APL Card", "Bank Account"],
@@ -302,6 +327,7 @@
     "description": "Loans up to ₹10 lakh to non-corporate, non-farm small/micro enterprises.",
     "benefit_amount": "1000000",
     "eligibility_rules": {
+      "age_min": 18,
       "income_max": "50k+",
       "occupations": ["business", "entrepreneur", "vendor"],
       "states": ["all"]

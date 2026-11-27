@@ -10,11 +10,35 @@ so query vectors are byte-for-byte compatible with the stored vectors.
 """
 import json
 import os
+import time
 
 from src.config import settings
 
 _db = None
 _embedder = None
+
+# When credentials or the network are missing, resolving them blocks for
+# seconds (metadata-server probe). Remember the failure for a while so a check
+# falls back to the bundled dataset immediately instead of every request paying
+# that cost. A real Firestore that starts working is picked up after this.
+_UNAVAILABLE_FOR_SECONDS = 300.0
+_retry_after = 0.0
+
+
+def _mark_unavailable() -> None:
+    global _retry_after
+    _retry_after = time.monotonic() + _UNAVAILABLE_FOR_SECONDS
+
+
+def is_available() -> bool:
+    """False while backing off from a failed credential/probe attempt.
+
+    Callers use this to skip the vector path entirely, so a local-only setup
+    neither imports the Firestore SDK nor resolves credentials per request.
+    """
+    if _db is not None:
+        return True
+    return time.monotonic() >= _retry_after
 
 
 def _get_embedder():
@@ -35,22 +59,29 @@ def _get_db():
     """
     global _db
     if _db is None:
+        if time.monotonic() < _retry_after:
+            raise RuntimeError("Firestore unavailable; using the bundled dataset")
+
         from google.cloud import firestore
 
         project = settings.GCP_PROJECT_ID or None
         database = settings.FIRESTORE_DATABASE
 
-        inline = os.getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON")
-        if inline:
-            from google.oauth2 import service_account
-            info = json.loads(inline)
-            creds = service_account.Credentials.from_service_account_info(info)
-            _db = firestore.Client(project=project or info.get("project_id"),
-                                   database=database, credentials=creds)
-        else:
-            if settings.GOOGLE_APPLICATION_CREDENTIALS and not os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
-                os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = settings.GOOGLE_APPLICATION_CREDENTIALS
-            _db = firestore.Client(project=project, database=database)
+        try:
+            inline = os.getenv("GOOGLE_APPLICATION_CREDENTIALS_JSON")
+            if inline:
+                from google.oauth2 import service_account
+                info = json.loads(inline)
+                creds = service_account.Credentials.from_service_account_info(info)
+                _db = firestore.Client(project=project or info.get("project_id"),
+                                       database=database, credentials=creds)
+            else:
+                if settings.GOOGLE_APPLICATION_CREDENTIALS and not os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
+                    os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = settings.GOOGLE_APPLICATION_CREDENTIALS
+                _db = firestore.Client(project=project, database=database)
+        except Exception:
+            _mark_unavailable()
+            raise
     return _db
 
 
@@ -66,7 +97,8 @@ async def init_firestore():
         _get_db()
         print("[firestore] client + embedder ready")
     except Exception as e:                       # noqa: BLE001
-        print(f"[firestore] init warning (will retry on first query): {e}")
+        _mark_unavailable()
+        print(f"[firestore] unavailable, using bundled schemes.json for now: {e}")
 
 
 def query_schemes(query_text: str, language: str, top_k: int = 10):
@@ -74,18 +106,22 @@ def query_schemes(query_text: str, language: str, top_k: int = 10):
     Semantic search via Firestore KNN. Returns ChromaDB-compatible shape:
         {"ids": [[...]], "documents": [[...]], "metadatas": [[...]]}
     """
-    from google.cloud.firestore_v1.vector import Vector
-    from google.cloud.firestore_v1.base_vector_query import DistanceMeasure
+    try:
+        from google.cloud.firestore_v1.vector import Vector
+        from google.cloud.firestore_v1.base_vector_query import DistanceMeasure
 
-    db = _get_db()
-    qvec = Vector(embed(query_text))
-    measure = getattr(DistanceMeasure, settings.VECTOR_DISTANCE.upper(), DistanceMeasure.COSINE)
+        db = _get_db()
+        qvec = Vector(embed(query_text))
+        measure = getattr(DistanceMeasure, settings.VECTOR_DISTANCE.upper(), DistanceMeasure.COSINE)
 
-    snaps = (
-        db.collection(f"schemes_{language}")
-          .find_nearest("embedding", qvec, distance_measure=measure, limit=top_k)
-          .get()
-    )
+        snaps = (
+            db.collection(f"schemes_{language}")
+              .find_nearest("embedding", qvec, distance_measure=measure, limit=top_k)
+              .get()
+        )
+    except Exception:
+        _mark_unavailable()
+        raise
 
     ids, docs, metas = [], [], []
     for s in snaps:
@@ -117,6 +153,8 @@ def get_scheme_details(scheme_id: str, language: str) -> dict:
                 "scheme_id": scheme_id,
                 "name_en": scheme.get("name", "Unknown Scheme"),
                 "name_local": scheme.get("name", "Unknown Scheme"),
+                "description_en": scheme.get("description", ""),
+                "state_list": scheme.get("state_list", ["all"]),
                 "benefit_amount": scheme.get("benefit_amount", "Varies"),
                 "eligibility_match_score": 0.0,
                 "required_documents": scheme.get("required_documents", ["Aadhaar", "Bank Account"]),
