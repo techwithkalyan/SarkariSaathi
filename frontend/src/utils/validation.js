@@ -1,7 +1,9 @@
 import { z } from 'zod';
+import { OCCUPATION_VALUES } from '../constants/occupations';
+import { AGE_BANDS } from '../constants/ageBands';
 
 export const profileSchema = z.object({
-  age: z.enum(['18-25', '25-35', '35-50', '50-60', '60+'], {
+  age: z.enum(AGE_BANDS, {
     errorMap: () => ({ message: 'Please select an age range' }),
   }),
   monthly_income: z.union([z.string(), z.number()])
@@ -9,11 +11,11 @@ export const profileSchema = z.object({
     .refine(val => val !== '', { message: 'Monthly income is required' })
     .refine(val => /^\d+$/.test(val), { message: 'Income must contain numbers only' }),
   state: z.string().min(2, { message: 'Please enter a valid state name' }),
-  occupation: z.enum(['student', 'farmer', 'employed', 'unemployed', 'business', 'other'], {
+  occupation: z.enum(OCCUPATION_VALUES, {
     errorMap: () => ({ message: 'Please select your occupation' }),
   }),
-  caste: z.enum(['General', 'OBC', 'SC', 'ST', 'Minority'], {
-    errorMap: () => ({ message: 'Please select your caste category' }),
+  gender: z.enum(['Female', 'Male', 'Other'], {
+    errorMap: () => ({ message: 'Please select your gender' }),
   }),
   has_land: z.boolean({ required_error: 'Please select yes or no', invalid_type_error: 'Please select yes or no' }).nullable().refine(val => val !== null, { message: 'Please select yes or no' }),
   land_size_acres: z.preprocess(

@@ -3,20 +3,23 @@ import { motion } from 'framer-motion';
 import clsx from 'clsx';
 import { tv } from 'tailwind-variants';
 
+// One button: 12px radius, 14px semibold label, no offset shadows. Primary is
+// solid ink, secondary is a hairline outline, both 48px tall for touch.
 const buttonVariants = tv({
-  base: 'font-mono uppercase tracking-widest font-semibold text-sm transition-all duration-100 focus-visible:outline focus-visible:outline-3 focus-visible:outline-black focus-visible:outline-offset-3 flex items-center justify-center gap-2',
+  base: 'font-body uppercase tracking-wide font-semibold text-sm transition-colors duration-150 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink flex items-center justify-center gap-2 select-none rounded-xl min-h-[48px]',
   variants: {
     variant: {
-      primary: 'bg-black text-white px-8 py-4 border-2 border-black hover:bg-white hover:text-black',
-      secondary: 'bg-white text-black border-2 border-black px-8 py-4 hover:bg-black hover:text-white',
-      ghost: 'bg-transparent text-black px-4 py-2 border-none underline hover:no-underline hover:text-black/70',
+      primary: 'bg-ink text-white px-6 py-3 hover:bg-slate-800',
+      secondary: 'bg-white text-ink border border-line-strong px-6 py-3 hover:bg-surface',
+      ghost: 'bg-transparent text-ink px-2 py-1 underline hover:no-underline hover:text-slate-600 min-h-0',
+      outline: 'bg-transparent text-ink border border-line-strong px-4 py-2.5 hover:border-ink',
     },
     fullWidth: {
       true: 'w-full',
       false: '',
     },
     disabled: {
-      true: 'opacity-50 cursor-not-allowed hover:bg-black hover:text-white (for primary) etc...',
+      true: 'opacity-50 cursor-not-allowed pointer-events-none',
     }
   },
   defaultVariants: {
@@ -38,14 +41,13 @@ export const Button = React.forwardRef(({
   return (
     <motion.button
       ref={ref}
-      whileHover={!disabled && !isLoading ? { scale: 1.02 } : {}}
-      whileTap={!disabled && !isLoading ? { scale: 0.98 } : {}}
+      whileTap={!disabled && !isLoading ? { scale: 0.99 } : {}}
       disabled={disabled || isLoading}
-      className={clsx(buttonVariants({ variant, fullWidth }), className, disabled && 'opacity-50 pointer-events-none')}
+      className={clsx(buttonVariants({ variant, fullWidth, disabled: disabled || isLoading }), className)}
       {...props}
     >
       {isLoading && (
-        <svg className="animate-spin -ml-1 mr-3 h-5 w-5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <svg className="animate-spin -ml-1 mr-2.5 h-4 w-4 text-current" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
           <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
         </svg>

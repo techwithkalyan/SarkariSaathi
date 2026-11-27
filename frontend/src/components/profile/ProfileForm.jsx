@@ -1,36 +1,60 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useForm, Controller } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTranslation } from 'react-i18next';
+import { Check, AlertCircle } from 'lucide-react';
 import { profileSchema } from '../../utils/validation';
+import { OCCUPATION_OPTIONS, occupationLabel } from '../../constants/occupations';
+import { AGE_BANDS } from '../../constants/ageBands';
+import { GENDER_OPTIONS, genderLabel } from '../../constants/genders';
+import { INDIAN_STATES, POPULAR_STATES } from '../../constants/states';
 import { Button } from '../shared/Button';
 
-// All Indian states and UTs
-const INDIAN_STATES = [
-  'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar', 'Chandigarh',
-  'Chhattisgarh', 'Delhi', 'Goa', 'Gujarat', 'Haryana',
-  'Himachal Pradesh', 'Jammu and Kashmir', 'Jharkhand', 'Karnataka', 'Kerala',
-  'Ladakh', 'Lakshadweep', 'Madhya Pradesh', 'Maharashtra', 'Manipur',
-  'Meghalaya', 'Mizoram', 'Nagaland', 'Odisha', 'Puducherry',
-  'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu', 'Telangana',
-  'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal'
-].sort((a, b) => a.localeCompare(b));
-
-const steps = [
-  { id: 'age', title: "What's your age?", type: 'options', options: ['18-25', '25-35', '35-50', '50-60', '60+'] },
-  { id: 'monthly_income', title: "What's your family's monthly income?", type: 'text', placeholder: "e.g., 15000" },
-  { id: 'state', title: "Which state do you live in?", type: 'select', options: INDIAN_STATES, placeholder: "Enter your state name" },
-  { id: 'occupation', title: "What's your occupation?", type: 'options', options: ['student', 'farmer', 'employed', 'unemployed', 'business', 'other'] },
-  { id: 'caste', title: "What is your caste category?", type: 'options', options: ['General', 'OBC', 'SC', 'ST', 'Minority'] },
-  { id: 'has_land', title: "Do you own any land?", type: 'boolean' },
-  { id: 'land_size_acres', title: "How many acres of land?", type: 'number', placeholder: "e.g., 2", condition: (data) => data.has_land === true },
+// Step titles and hints are i18n keys, resolved at render so a language change
+// applies immediately without rebuilding the form.
+const buildSteps = (language) => [
+  {
+    id: 'age',
+    titleKey: 'wizard.age',
+    type: 'options',
+    options: AGE_BANDS.map((band) => ({ value: band, label: band })),
+  },
+  { id: 'monthly_income', titleKey: 'wizard.income', type: 'text', placeholderKey: 'wizard.incomePlaceholder' },
+  { id: 'state', titleKey: 'wizard.state', type: 'select', options: INDIAN_STATES, placeholderKey: 'wizard.statePlaceholder' },
+  {
+    id: 'occupation',
+    titleKey: 'wizard.occupation',
+    type: 'options',
+    options: OCCUPATION_OPTIONS.map((option) => ({
+      value: option.value,
+      label: occupationLabel(option.value, language),
+    })),
+  },
+  {
+    id: 'gender',
+    titleKey: 'wizard.gender',
+    type: 'options',
+    options: GENDER_OPTIONS.map((option) => ({
+      value: option.value,
+      label: genderLabel(option.value, language),
+    })),
+  },
+  { id: 'has_land', titleKey: 'wizard.land', type: 'boolean' },
+  {
+    id: 'land_size_acres',
+    titleKey: 'wizard.landAcres',
+    type: 'number',
+    placeholderKey: 'wizard.acresPlaceholder',
+    condition: (data) => data.has_land === true,
+  },
 ];
 
 const ProfileForm = ({ onSubmit, initialData }) => {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [currentStep, setCurrentStep] = useState(0);
-  const isProcessing = React.useRef(false);
+  const isProcessing = useRef(false);
+
   const { control, handleSubmit, trigger, watch, formState: { errors } } = useForm({
     resolver: zodResolver(profileSchema),
     defaultValues: initialData || {
@@ -38,7 +62,7 @@ const ProfileForm = ({ onSubmit, initialData }) => {
       monthly_income: '',
       state: '',
       occupation: '',
-      caste: '',
+      gender: '',
       has_land: null,
       land_size_acres: '',
     },
@@ -47,35 +71,30 @@ const ProfileForm = ({ onSubmit, initialData }) => {
 
   const formValues = watch();
 
-  // State to Language Mapping Magic
+  // Automatic language recommendation based on selected state. Only the
+  // languages this app actually ships are suggested; for a state whose
+  // language we do not offer we leave the current language alone rather than
+  // switching to an untranslated one.
   useEffect(() => {
     if (formValues.state) {
       const stateMap = {
         'Andhra Pradesh': 'te', 'Telangana': 'te',
-        'Arunachal Pradesh': 'en', 'Assam': 'as',
+        'Karnataka': 'kn',
+        'Tamil Nadu': 'ta',
         'Bihar': 'hi', 'Chhattisgarh': 'hi', 'Delhi': 'hi', 'Haryana': 'hi', 
         'Himachal Pradesh': 'hi', 'Jharkhand': 'hi', 'Madhya Pradesh': 'hi', 
         'Rajasthan': 'hi', 'Uttar Pradesh': 'hi', 'Uttarakhand': 'hi', 'Chandigarh': 'hi',
-        'Goa': 'mr', 'Maharashtra': 'mr',
-        'Gujarat': 'gu', 'Dadra and Nagar Haveli and Daman and Diu': 'gu',
-        'Karnataka': 'kn',
-        'Kerala': 'ml', 'Lakshadweep': 'ml',
-        'Odisha': 'or',
-        'Punjab': 'pa',
-        'Tamil Nadu': 'ta', 'Puducherry': 'ta',
-        'West Bengal': 'bn', 'Tripura': 'bn',
-        'Jammu and Kashmir': 'ur', 'Ladakh': 'ur',
-        'Manipur': 'mni',
-        'Meghalaya': 'en', 'Mizoram': 'en', 'Nagaland': 'en', 'Sikkim': 'en', 
-        'Andaman and Nicobar Islands': 'en'
       };
       
-      const targetLang = stateMap[formValues.state] || 'en';
-      i18n.changeLanguage(targetLang);
+      const targetLang = stateMap[formValues.state];
+      if (targetLang && targetLang !== i18n.language) {
+        i18n.changeLanguage(targetLang);
+        localStorage.setItem('SARKARI_SAATHI_LANG', targetLang);
+      }
     }
   }, [formValues.state, i18n]);
 
-  // Filter steps based on conditions
+  const steps = buildSteps(i18n.language);
   const activeSteps = steps.filter(step => !step.condition || step.condition(formValues));
   
   const handleNext = async () => {
@@ -96,7 +115,7 @@ const ProfileForm = ({ onSubmit, initialData }) => {
     } finally {
       setTimeout(() => {
         isProcessing.current = false;
-      }, 150); // Prevent double-tap or key-repeat skipping
+      }, 150);
     }
   };
 
@@ -114,32 +133,34 @@ const ProfileForm = ({ onSubmit, initialData }) => {
             name={step.id}
             control={control}
             render={({ field }) => (
-              <div className="grid grid-cols-2 gap-4">
-                {step.options.map((opt) => {
-                  const isSelected = field.value === opt;
+              <div
+                className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3"
+                role="group"
+                aria-labelledby="wizard-step-title"
+              >
+                {step.options.map(({ value, label }) => {
+                  const isSelected = field.value === value;
                   return (
                     <motion.button
-                      key={opt}
+                      key={value}
                       type="button"
-                      whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.98 }}
-                      onClick={() => field.onChange(opt)}
+                      onClick={() => field.onChange(value)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' && !e.repeat) {
                           e.preventDefault();
                           handleNext();
                         }
                       }}
-                      className={`p-4 border-2 border-black font-mono uppercase tracking-widest text-sm transition-all duration-100 ${
-                        isSelected ? 'bg-black text-white' : 'bg-white text-black hover:border-4'
+                      aria-pressed={isSelected}
+                      className={`p-3 rounded-xl border text-sm font-semibold transition-colors min-h-[48px] flex items-center justify-center gap-1.5 text-center ${
+                        isSelected
+                          ? 'bg-ink text-white border-ink'
+                          : 'bg-white text-ink border-line-strong hover:border-ink hover:bg-surface'
                       }`}
                     >
-                      {opt}
-                      {isSelected && (
-                        <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring' }} className="ml-2 inline-block">
-                          ✓
-                        </motion.span>
-                      )}
+                      <span>{label}</span>
+                      {isSelected && <Check className="w-4 h-4 shrink-0" aria-hidden="true" />}
                     </motion.button>
                   );
                 })}
@@ -153,10 +174,9 @@ const ProfileForm = ({ onSubmit, initialData }) => {
             name={step.id}
             control={control}
             render={({ field }) => (
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4" role="group" aria-labelledby="wizard-step-title">
                 <motion.button
                   type="button"
-                  whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => field.onChange(true)}
                   onKeyDown={(e) => {
@@ -165,15 +185,19 @@ const ProfileForm = ({ onSubmit, initialData }) => {
                       handleNext();
                     }
                   }}
-                  className={`p-4 border-2 border-black font-mono uppercase tracking-widest text-sm transition-all duration-100 ${
-                    field.value === true ? 'bg-black text-white' : 'bg-white text-black'
+                  aria-pressed={field.value === true}
+                  className={`p-4 rounded-xl border text-sm font-semibold transition-colors min-h-[52px] flex items-center justify-center gap-2 ${
+                    field.value === true
+                      ? 'bg-ink text-white border-ink'
+                      : 'bg-white text-ink border-line-strong hover:border-ink hover:bg-surface'
                   }`}
                 >
-                  Yes
+                  <span>{t('wizard.ownLand')}</span>
+                  {field.value === true && <Check className="w-4 h-4" aria-hidden="true" />}
                 </motion.button>
+
                 <motion.button
                   type="button"
-                  whileHover={{ scale: 1.02 }}
                   whileTap={{ scale: 0.98 }}
                   onClick={() => field.onChange(false)}
                   onKeyDown={(e) => {
@@ -182,11 +206,15 @@ const ProfileForm = ({ onSubmit, initialData }) => {
                       handleNext();
                     }
                   }}
-                  className={`p-4 border-2 border-black font-mono uppercase tracking-widest text-sm transition-all duration-100 ${
-                    field.value === false && field.value !== null ? 'bg-black text-white' : 'bg-white text-black'
+                  aria-pressed={field.value === false && field.value !== null}
+                  className={`p-4 rounded-xl border text-sm font-semibold transition-colors min-h-[52px] flex items-center justify-center gap-2 ${
+                    field.value === false && field.value !== null
+                      ? 'bg-ink text-white border-ink'
+                      : 'bg-white text-ink border-line-strong hover:border-ink hover:bg-surface'
                   }`}
                 >
-                  No
+                  <span>{t('wizard.landless')}</span>
+                  {field.value === false && field.value !== null && <Check className="w-4 h-4" aria-hidden="true" />}
                 </motion.button>
               </div>
             )}
@@ -199,22 +227,24 @@ const ProfileForm = ({ onSubmit, initialData }) => {
             name={step.id}
             control={control}
             render={({ field }) => (
-              <input
-                type={step.type}
-                placeholder={step.placeholder}
-                {...field}
-                onChange={e => {
-                  const val = step.type === 'number' ? (e.target.value ? Number(e.target.value) : '') : e.target.value;
-                  field.onChange(val);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.repeat) {
-                    e.preventDefault();
-                    handleNext();
-                  }
-                }}
-                className={`w-full p-4 text-xl font-body bg-white text-black border-b-2 border-black focus:border-b-4 focus:outline-none transition-all duration-100`}
-              />
+              <div className="w-full">
+                <input
+                  type={step.type}
+                  placeholder={step.placeholderKey ? t(step.placeholderKey) : undefined}
+                  {...field}
+                  onChange={e => {
+                    const val = step.type === 'number' ? (e.target.value ? Number(e.target.value) : '') : e.target.value;
+                    field.onChange(val);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.repeat) {
+                      e.preventDefault();
+                      handleNext();
+                    }
+                  }}
+                  className="w-full p-3.5 text-base font-body bg-white text-ink border border-line-strong rounded-xl focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10"
+                />
+              </div>
             )}
           />
         );
@@ -226,76 +256,69 @@ const ProfileForm = ({ onSubmit, initialData }) => {
             render={({ field }) => {
               const query = field.value || '';
               const isTyping = query.trim().length > 0;
-              const PREFERRED_STATES = [
-                'Andhra Pradesh', 'Bihar', 'Delhi', 'Gujarat', 'Karnataka',
-                'Kerala', 'Madhya Pradesh', 'Maharashtra', 'Punjab',
-                'Rajasthan', 'Tamil Nadu', 'Telangana', 'Uttar Pradesh', 'West Bengal'
-              ];
               const filtered = INDIAN_STATES
-                .filter(s => s.toLowerCase().includes(query.toLowerCase()))
-                .sort((a, b) => a.localeCompare(b));
+                .filter(s => s.toLowerCase().includes(query.toLowerCase()));
 
               return (
                 <div className="relative w-full">
                   <input
                     type="text"
-                    placeholder={step.placeholder}
+                    placeholder={step.placeholderKey ? t(step.placeholderKey) : undefined}
                     value={query}
                     autoComplete="off"
                     onChange={e => field.onChange(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' && !e.repeat) {
                         e.preventDefault();
-                        if (filtered.length === 1) {
+                        if (filtered.length > 0) {
                           field.onChange(filtered[0]);
                           setTimeout(() => handleNext(), 100);
-                        } else if (filtered.length > 0) {
-                          field.onChange(filtered[0]);
                         }
                       }
                     }}
-                    className="w-full p-4 text-xl font-body bg-white text-black border-b-2 border-black focus:border-b-4 focus:outline-none transition-all duration-100"
+                    className="w-full p-3.5 text-base font-body bg-white text-ink border border-line-strong rounded-xl focus:outline-none focus:border-ink focus:ring-2 focus:ring-ink/10"
                   />
 
-                  {/* Preferred states shown when input is empty */}
+                  {/* Popular quick-pick buttons */}
                   {!isTyping && (
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {PREFERRED_STATES.map(opt => (
-                        <button
-                          key={opt}
-                          type="button"
-                          onClick={() => field.onChange(opt)}
-                          className={`px-3 py-1.5 border border-black font-mono text-xs uppercase tracking-wider hover:bg-black hover:text-white transition-colors duration-100 ${
-                            field.value === opt ? 'bg-black text-white' : ''
-                          }`}
-                        >
-                          {opt}
-                        </button>
-                      ))}
+                    <div className="mt-3">
+                      <p className="text-xs font-semibold text-slate-500 mb-2">
+                        {t('wizard.quickPick')}
+                      </p>
+                      <div className="flex flex-wrap gap-1.5 sm:gap-2">
+                        {POPULAR_STATES.map(opt => (
+                          <button
+                            key={opt}
+                            type="button"
+                            onClick={() => field.onChange(opt)}
+                            className={`px-2.5 py-1 rounded-xl border text-xs font-semibold transition-colors ${
+                              field.value === opt
+                                ? 'bg-ink text-white border-ink'
+                                : 'bg-white border-line-strong text-slate-700 hover:border-ink hover:bg-surface'
+                            }`}
+                          >
+                            {opt}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   )}
 
-                  {/* Filtered results while typing — hide when exact match already selected */}
+                  {/* Filtered dropdown list */}
                   {isTyping && filtered.length > 0 && !INDIAN_STATES.includes(field.value) && (
-                    <div className="absolute z-50 left-0 w-full mt-1 bg-white border-2 border-black max-h-52 overflow-y-auto shadow-[4px_4px_0px_0px_rgba(0,0,0,1)]">
+                    <div className="absolute z-50 left-0 w-full mt-1 bg-white border border-line rounded-xl max-h-52 overflow-y-auto shadow-overlay">
                       {filtered.map(opt => (
                         <button
                           key={opt}
                           type="button"
                           onClick={() => field.onChange(opt)}
-                          className={`w-full text-left px-4 py-3 font-body text-base border-b border-gray-100 last:border-b-0 hover:bg-black hover:text-white transition-colors duration-100 ${
-                            field.value === opt ? 'bg-black text-white' : 'bg-white text-black'
+                          className={`w-full text-left px-4 py-3 font-body text-sm border-b border-line last:border-b-0 transition-colors ${
+                            field.value === opt ? 'bg-ink text-white font-semibold' : 'text-ink hover:bg-surface'
                           }`}
                         >
                           {opt}
                         </button>
                       ))}
-                    </div>
-                  )}
-
-                  {isTyping && filtered.length === 0 && (
-                    <div className="absolute z-50 left-0 w-full mt-1 bg-white border-2 border-black px-4 py-3 font-body text-sm text-gray-500">
-                      No states found
                     </div>
                   )}
                 </div>
@@ -309,77 +332,99 @@ const ProfileForm = ({ onSubmit, initialData }) => {
   };
 
   const currentStepData = activeSteps[currentStep];
-  
-  // Failsafe against out-of-bounds index caused by rapid re-renders
   if (!currentStepData) return null;
 
-  const errorMessage = errors[currentStepData?.id]?.message;
+  const errorMessage = errors[currentStepData?.id]
+    ? t(`wizard.errors.${currentStepData.id}`)
+    : undefined;
 
   return (
     <div className="w-full relative">
-      {/* Progress Bar */}
-      <div className="absolute top-0 left-0 w-full h-1 bg-light">
+      {/* Step Progress Bar */}
+      <div
+        className="w-full h-1.5 bg-surface border border-line rounded-pill overflow-hidden mb-6"
+        role="progressbar"
+        aria-valuemin={1}
+        aria-valuemax={activeSteps.length}
+        aria-valuenow={currentStep + 1}
+        aria-label={t('wizard.stepOf', { current: currentStep + 1, total: activeSteps.length })}
+      >
         <motion.div
-          className="h-full bg-black"
+          className="h-full bg-ink rounded-pill"
           initial={{ width: 0 }}
           animate={{ width: `${((currentStep + 1) / activeSteps.length) * 100}%` }}
-          transition={{ type: 'spring', stiffness: 70, damping: 20 }}
+          transition={{ type: 'spring', stiffness: 100, damping: 20 }}
         />
       </div>
 
-      <div className="pt-8 pb-4 min-h-[250px] flex flex-col justify-center">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={currentStep}
-            initial={{ opacity: 0, y: 60 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -60 }}
-            transition={{ type: 'spring', stiffness: 70, damping: 20 }}
-            className="w-full"
-          >
-            <h2 className="font-display text-3xl md:text-4xl mb-8">
-              {currentStepData.title}
+      {/* Step Counter */}
+      <div className="flex justify-between items-center mb-3">
+        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+          {t('wizard.stepOf', { current: currentStep + 1, total: activeSteps.length })}
+        </span>
+        <span className="text-xs font-semibold text-eligible bg-eligible-soft px-2 py-0.5 rounded-pill">
+          {t('wizard.percent', {
+            percent: Math.round(((currentStep + 1) / activeSteps.length) * 100),
+          })}
+        </span>
+      </div>
+
+      <div className="py-2 min-h-[200px] flex flex-col justify-center">
+        {/* The step panel is keyed on the step index instead of wrapped in
+            AnimatePresence: waiting for an exit animation leaves the old
+            question on screen when animations are paused (background tab,
+            reduced motion), so the wizard looked frozen. Mounting the new
+            step immediately keeps it usable in every case. */}
+        <motion.div
+          key={currentStep}
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.2 }}
+          className="w-full"
+        >
+            <h2 id="wizard-step-title" className="font-display text-2xl font-bold mb-5 text-ink leading-snug">
+              {t(currentStepData.titleKey)}
             </h2>
             
-            <div className="mb-4">
+            <div className="mb-3">
               {renderField(currentStepData)}
             </div>
 
-            {/* Error Message with Shake Animation */}
+            {/* Error Message */}
             <AnimatePresence>
               {errorMessage && (
                 <motion.p
-                  initial={{ opacity: 0 }}
-                  animate={{ 
-                    opacity: 1,
-                    x: [-2, 2, -2, 2, 0]
-                  }}
-                  transition={{ duration: 0.2 }}
-                  className="text-black font-bold font-mono text-sm uppercase mt-4"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  role="alert"
+                  className="text-sm text-rose-700 font-medium mt-2.5 flex items-center gap-1.5"
                 >
-                  Error: {errorMessage}
+                  <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{errorMessage}</span>
                 </motion.p>
               )}
             </AnimatePresence>
-          </motion.div>
-        </AnimatePresence>
+        </motion.div>
       </div>
 
-      <div className="flex gap-4 mt-8 pt-8 border-t-[4px] border-black">
+      {/* Navigation Controls */}
+      <div className="flex gap-2.5 sm:gap-4 mt-6 pt-5 border-t border-line">
         <Button 
           variant="secondary" 
           onClick={handleBack} 
           disabled={currentStep === 0}
           className="flex-1"
         >
-          Back
+          ← {t('common.back')}
         </Button>
         <Button 
           variant="primary" 
           onClick={handleNext}
           className="flex-1"
         >
-          {currentStep === activeSteps.length - 1 ? 'Find Schemes' : 'Next'}
+          {currentStep === activeSteps.length - 1
+            ? `${t('wizard.submit')} ⚡`
+            : `${t('wizard.next')} →`}
         </Button>
       </div>
     </div>

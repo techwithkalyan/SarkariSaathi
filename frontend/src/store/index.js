@@ -17,11 +17,22 @@ export const useAppStore = create((set, get) => ({
     monthly_income: '',
     state: '',
     occupation: '',
+    gender: '',
     family_size: 1,
     has_land: false,
     land_size_acres: 0,
   },
   
+  // Latest eligibility result. Kept separately from the chat so /results and
+  // /checklist can be opened, refreshed and printed without re-querying.
+  matchedSchemes: [],
+  resultSummary: '',
+
+  setResults: ({ schemes = [], summary = '' }) =>
+    set({ matchedSchemes: schemes, resultSummary: summary }),
+
+  clearResults: () => set({ matchedSchemes: [], resultSummary: '' }),
+
   updateProfile: (updates) => {
     set((state) => {
       const newProfile = { ...state.profile, ...updates };

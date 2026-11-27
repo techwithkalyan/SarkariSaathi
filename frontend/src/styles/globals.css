@@ -1,26 +1,30 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
+    /* Loaded in this file: Playfair (headings), Plus Jakarta Sans (everything
+       else), JetBrains Mono (numbers and micro labels only). */
     --font-display: "Playfair Display", Georgia, serif;
-    --font-body: "Source Serif 4", Georgia, serif;
-    --font-mono: "JetBrains Mono", monospace;
-    
+    --font-body: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
     --background: #FFFFFF;
-    --foreground: #000000;
-    --muted: #F5F5F5;
-    --muted-foreground: #525252;
-    --accent: #000000;
+    --foreground: #0F172A;
+    --muted: #F8FAFC;
+    --muted-foreground: #64748B;
+    --accent: #0F172A;
     --accent-foreground: #FFFFFF;
-    --border: #000000;
-    --border-light: #E5E5E5;
+    --border: #E2E8F0;
+    --border-strong: #CBD5E1;
     --card: #FFFFFF;
-    --card-foreground: #000000;
-    --ring: #000000;
+    --card-foreground: #0F172A;
+    --ring: #0F172A;
+
+    /* One control radius (12px) and one shadow, matching tailwind.config.js */
+    --radius: 12px;
+    --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.08);
   }
 
   * {
@@ -30,7 +34,10 @@
   }
 
   html {
-    scroll-behavior: auto; /* Handled by Lenis */
+    scroll-behavior: auto; /* Native scrolling — no scroll-hijacking library */
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    height: 100%;
   }
 
   body {
@@ -41,83 +48,142 @@
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+    min-height: 100%;
   }
 
   h1, h2, h3, h4, h5, h6 {
     font-family: var(--font-display);
-    font-weight: 600;
-    line-height: 1;
+    font-weight: 700;
+    line-height: 1.15;
     letter-spacing: -0.025em;
+    color: var(--foreground);
   }
 
-  h1 { font-size: clamp(2.5rem, 5vw, 10rem); }
-  h2 { font-size: clamp(2rem, 4vw, 4.5rem); }
-  h3 { font-size: clamp(1.5rem, 3vw, 2.5rem); }
-  h4 { font-size: clamp(1.25rem, 2vw, 2rem); }
-  h5 { font-size: 1.25rem; }
-  h6 { font-size: 1rem; }
+  /* Heading sizes stay inside the same 12/14/16/18/20/24/32/44 ramp */
+  h1 { font-size: clamp(2rem, 4.6vw, 2.75rem); }
+  h2 { font-size: clamp(1.5rem, 3.2vw, 2rem); }
+  h3 { font-size: clamp(1.125rem, 2.2vw, 1.5rem); }
+  h4 { font-size: 1.125rem; }
+  h5 { font-size: 1rem; }
+  h6 { font-size: 0.875rem; }
 
   p {
     font-family: var(--font-body);
-    line-height: 1.625;
-    margin-bottom: 1rem;
+    line-height: 1.6;
+    margin-bottom: 0.75rem;
   }
 
   a {
     color: var(--foreground);
     text-decoration: none;
-    transition: all 100ms;
-  }
-
-  a:hover {
-    text-decoration: underline;
+    transition: all 120ms ease;
   }
 
   button {
     font-family: inherit;
     cursor: pointer;
-    border: none;
+    /* Keep border-style solid so `border-2 border-black` utilities still paint;
+       plain `border: none` silently disabled every bordered button. */
+    border: 0 solid transparent;
     background: none;
-    transition: all 100ms;
+    touch-action: manipulation;
+    transition: all 120ms ease;
   }
 
   input, textarea, select {
-    font-family: inherit;
+    font-family: var(--font-body);
     font-size: 1rem;
-    padding: 0.75rem;
-    border: 2px solid var(--border);
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border-strong);
     background: var(--background);
     color: var(--foreground);
-    border-radius: 0px !important;
+    border-radius: var(--radius);
+    transition: border-color 150ms ease, box-shadow 150ms ease;
   }
 
   input:focus, textarea:focus, select:focus {
     outline: none;
-    border-width: 4px;
+    border-color: var(--foreground);
+    box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.1);
+  }
+
+  /* 4.8:1 against white, so placeholder text is readable, not a ghost */
+  input::placeholder, textarea::placeholder {
+    color: #64748B;
+  }
+
+  /* Keyboard focus is always visible, on every control, in the same ink the
+     rest of the interface uses (pointer/touch focus stays quiet). */
+  :where(a, button, [role="button"], summary, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid var(--foreground);
+    outline-offset: 2px;
+    border-radius: var(--radius);
+  }
+
+  /* Mobile ergonomic overrides: iOS input zoom prevention & smooth touch targets */
+  @media (max-width: 768px) {
+    input, textarea, select {
+      font-size: 16px !important; /* Critical: prevents iOS Safari automatic viewport zooming on focus */
+      min-height: 48px;
+      border-radius: var(--radius) !important;
+    }
+
+    button {
+      min-height: 44px; /* Apple Human Interface Guidelines 44x44 minimum touch target */
+    }
   }
 }
 
 @layer utilities {
+  /* Keeps a control visually small while giving it a 44x44 touch area.
+     The transparent ::after expands the hit region without affecting layout,
+     so compact toolbars and pills don't have to grow to stay tappable.
+     Give adjacent targets enough spacing (>= 12px) so hit areas only touch. */
+  .tap-target {
+    position: relative;
+  }
+
+  .tap-target::after {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+    border-radius: inherit;
+  }
+
+  /* Horizontal chip rows scroll without a visible scrollbar */
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
   .container {
     max-width: 72rem;
     margin: 0 auto;
-    padding: 0 1.5rem;
+    padding: 0 1rem;
   }
 
-  .rule-horizontal-thick {
-    width: 100%;
-    height: 4px;
-    background: var(--foreground);
-    margin: 3rem 0;
+  @media (min-width: 640px) {
+    .container {
+      padding: 0 1.5rem;
+    }
   }
 
-  .rule-horizontal-ultra {
-    width: 100%;
-    height: 8px;
-    background: var(--foreground);
-    margin: 4rem 0;
+  @media (min-width: 1024px) {
+    .container {
+      padding: 0 2rem;
+    }
   }
 
+  /* Background subtle patterns */
   .pattern-lines-horizontal::before {
     content: "";
     background-image: repeating-linear-gradient(
@@ -140,33 +206,7 @@
     background-image:
       linear-gradient(#00000008 1px, transparent 1px),
       linear-gradient(90deg, #00000008 1px, transparent 1px);
-    background-size: 40px 40px;
-    opacity: 0.015;
-    pointer-events: none;
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-  }
-
-  .pattern-diagonal::before {
-    content: "";
-    background-image: repeating-linear-gradient(
-      45deg,
-      transparent,
-      transparent 40px,
-      #00000008 40px,
-      #00000008 42px
-    );
-    opacity: 0.01;
-    pointer-events: none;
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-  }
-
-  .pattern-noise::before {
-    content: "";
-    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    background-size: 32px 32px;
     opacity: 0.02;
     pointer-events: none;
     position: absolute;
@@ -174,63 +214,95 @@
     z-index: 0;
   }
 
-  .pattern-lines-vertical-inverted::before {
-    content: "";
-    background-image: repeating-linear-gradient(
-      90deg,
-      transparent,
-      transparent 1px,
-      #fff 1px,
-      #fff 2px
-    );
-    background-size: 4px 100%;
-    opacity: 0.03;
-    pointer-events: none;
-    position: absolute;
-    inset: 0;
-    z-index: 0;
+  /* No visible scrollbar at any width or on any panel — the page still
+     scrolls natively with the wheel, keyboard and touch. */
+  html,
+  body {
+    scrollbar-width: none; /* Firefox */
+    -ms-overflow-style: none; /* legacy Edge */
   }
 
-  /* Brutalist Scrollbars */
   ::-webkit-scrollbar {
-    width: 12px;
-    height: 12px;
+    width: 0;
+    height: 0;
   }
+
+  ::-webkit-scrollbar-thumb,
   ::-webkit-scrollbar-track {
-    background: var(--background);
-    border-left: 2px solid var(--border);
-  }
-  ::-webkit-scrollbar-thumb {
-    background: var(--foreground);
-    border: 2px solid var(--background);
-  }
-  ::-webkit-scrollbar-thumb:hover {
-    background: #333;
+    background: transparent;
   }
 
   .markdown-content p {
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.65rem;
   }
   .markdown-content ul {
     list-style-type: disc;
-    padding-left: 1.5rem;
-    margin-bottom: 0.75rem;
+    padding-left: 1.25rem;
+    margin-bottom: 0.65rem;
   }
   .markdown-content ol {
     list-style-type: decimal;
-    padding-left: 1.5rem;
-    margin-bottom: 0.75rem;
+    padding-left: 1.25rem;
+    margin-bottom: 0.65rem;
   }
   .markdown-content strong {
     font-weight: 700;
   }
 }
 
-/* Accessibility */
+/* Animations */
+@keyframes cardFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.card-fade-up {
+  opacity: 0;
+  animation: cardFadeUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Safe area insets for notched phones */
+.safe-area-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+.safe-area-top {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+/* Reduced motion preference */
 @media (prefers-reduced-motion: reduce) {
   * {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Printing: the document checklist is the only thing that belongs on paper */
+@media print {
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #fff;
+  }
+
+  .print-sheet {
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+
+  .print-break {
+    break-inside: avoid;
   }
 }

@@ -1,104 +1,143 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../../store';
 import { UserMessage, BotMessage, TypingIndicator } from './Messages';
 import { SchemeCard } from '../profile/SchemeCard';
+import { SCHEME_COUNT, formatReviewed } from '../../constants/dataset';
+import { LANGUAGE_NAMES } from '../../constants/languages';
 
-const ChatWindow = ({ messages, isTyping }) => {
-  const { i18n } = useTranslation();
+const SUGGESTIONS = [
+  { key: 'results.suggestion1', icon: '📝' },
+  { key: 'results.suggestion2', icon: '📂' },
+  { key: 'results.suggestion3', icon: '🌾' },
+  { key: 'results.suggestion4', icon: '💼' },
+];
+
+const ChatWindow = ({ messages, isTyping, onSelectPrompt, scrollRef }) => {
+  const { t, i18n } = useTranslation();
   const { addMessage } = useAppStore();
   const [promptAnswered, setPromptAnswered] = useState(false);
 
+  const getLanguageName = (code) => LANGUAGE_NAMES[code];
+
   const handleLanguageChoice = (lang) => {
     setPromptAnswered(true);
+    localStorage.setItem('SARKARI_SAATHI_LANG', lang);
     if (lang === 'en') {
       i18n.changeLanguage('en');
-      addMessage({ sender: 'bot', text: 'Switched to English! Feel free to ask me any questions about these schemes.' });
+      addMessage({ sender: 'bot', text: t('messages.switchedEnglish') });
     } else {
-      addMessage({ sender: 'bot', text: 'Sure, we will continue in your local language! Feel free to ask any questions.' });
+      addMessage({ sender: 'bot', text: t('messages.continuedLocal') });
     }
   };
 
-  const getLanguageName = (code) => {
-    const map = { 
-      en: 'English', hi: 'Hindi', te: 'Telugu', kn: 'Kannada', ta: 'Tamil', ml: 'Malayalam',
-      bn: 'Bengali', gu: 'Gujarati', mr: 'Marathi', pa: 'Punjabi', or: 'Odia',
-      as: 'Assamese', ur: 'Urdu', mni: 'Manipuri'
-    };
-    return map[code] || 'Local Language';
-  };
-
-  const lastMessageRef = useRef(null);
-  const scrollContainerRef = useRef(null);
-
+  // Keep the newest turn in view; snap again once late reflow (fonts, details) settles
   useEffect(() => {
-    const scrollToLastMessage = () => {
-      if (lastMessageRef.current) {
-        try {
-          // 'start' ensures the top of the message is visible, solving the issue of long text replies hiding their start
-          lastMessageRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        } catch (e) {
-          lastMessageRef.current.scrollIntoView();
-        }
-      }
+    const scroller = scrollRef?.current;
+    if (!scroller) return;
+
+    const toBottom = (behavior) =>
+      scroller.scrollTo({ top: scroller.scrollHeight, behavior });
+
+    const animate = setTimeout(() => toBottom('smooth'), 150);
+    const settle = setTimeout(() => {
+      const pending = scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop;
+      if (pending > 8) toBottom('auto');
+    }, 800);
+
+    return () => {
+      clearTimeout(animate);
+      clearTimeout(settle);
     };
-    
-    // Call immediately and also after a short delay
-    scrollToLastMessage();
-    const timer = setTimeout(scrollToLastMessage, 150);
-    
-    return () => clearTimeout(timer);
-  }, [messages, isTyping]);
+  }, [messages, isTyping, scrollRef]);
+
+  const showSuggestions = onSelectPrompt && messages.length <= 2 && !isTyping;
 
   return (
-    <div ref={scrollContainerRef} className="flex-1 overflow-y-auto p-4 md:p-8 w-full min-h-0" data-lenis-prevent="true">
-      <div className="max-w-3xl mx-auto flex flex-col">
-        {messages.map((msg, index) => {
-          const isLast = index === messages.length - 1;
-          return (
-            <div key={index} ref={isLast && !isTyping ? lastMessageRef : null}>
-              {msg.sender === 'user' ? (
-                <UserMessage message={msg.text} />
-              ) : (
-                <BotMessage message={msg.text}>
-                  {msg.schemes && msg.schemes.length > 0 && (
-                    <div className="mt-8 space-y-4">
-                      {msg.schemes.map(scheme => (
-                        <SchemeCard key={scheme.scheme_id} scheme={scheme} />
-                      ))}
-                    </div>
-                  )}
-                  
-                  {msg.isFirstMessage && i18n.language !== 'en' && !promptAnswered && (
-                    <div className="mt-6 p-4 border-2 border-black bg-gray-50 flex flex-col gap-3 font-body">
-                      <p className="font-bold text-sm">Would you like to continue in {getLanguageName(i18n.language)} or switch to English?</p>
-                      <div className="flex gap-4">
-                        <button 
-                          onClick={() => handleLanguageChoice(i18n.language)}
-                          className="px-4 py-2 bg-black text-white text-sm font-bold border-2 border-black hover:bg-gray-800 transition-colors"
-                        >
-                          Keep {getLanguageName(i18n.language)}
-                        </button>
-                        <button 
-                          onClick={() => handleLanguageChoice('en')}
-                          className="px-4 py-2 bg-white text-black text-sm font-bold border-2 border-black hover:bg-gray-100 transition-colors"
-                        >
-                          Switch to English
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </BotMessage>
+    <div className="w-full max-w-3xl mx-auto px-4 sm:px-6 pt-8 pb-10">
+      {messages.map((msg, index) => (
+        <React.Fragment key={index}>
+          {msg.sender === 'user' ? (
+            <UserMessage message={msg.text} />
+          ) : (
+            <BotMessage message={msg.text}>
+              {msg.schemes?.length > 0 && (
+                <section className="mt-8">
+                  <div className="flex items-baseline justify-between gap-3 border-b border-line pb-2.5 mb-4">
+                    <h3 className="font-display text-xl font-bold tracking-tight">
+                      {t('messages.schemesHeading')}
+                    </h3>
+                    <span className="text-xs text-slate-500 shrink-0">
+                      {t('results.matched', { count: msg.schemes.length })}
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500 -mt-2 mb-4">
+                    {t('results.rulesNote', {
+                      count: SCHEME_COUNT,
+                      date: formatReviewed(i18n.language),
+                    })}
+                  </p>
+                  <div className="space-y-3">
+                    {msg.schemes.map((scheme) => (
+                      <SchemeCard key={scheme.scheme_id || scheme.name} scheme={scheme} />
+                    ))}
+                  </div>
+                </section>
               )}
-            </div>
-          );
-        })}
-        {isTyping && (
-          <div ref={lastMessageRef}>
-            <TypingIndicator />
+
+              {msg.isFirstMessage && i18n.language !== 'en' && !promptAnswered && (
+                <div className="mt-5 border border-line bg-surface rounded-xl pl-4 pr-4 py-3.5">
+                  <p className="font-semibold text-sm text-ink leading-snug mb-2.5">
+                    {t('results.langPrompt', { language: getLanguageName(i18n.language) })}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleLanguageChoice(i18n.language)}
+                      className="tap-target px-3.5 py-2 bg-ink text-white text-sm font-semibold rounded-xl hover:bg-slate-800 transition-colors min-h-[38px]"
+                    >
+                      {t('results.keepLanguage', { language: getLanguageName(i18n.language) })}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleLanguageChoice('en')}
+                      className="tap-target px-3.5 py-2 bg-white text-ink text-sm font-semibold border border-line-strong rounded-xl hover:border-ink transition-colors min-h-[38px]"
+                    >
+                      {t('results.switchEnglish')}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </BotMessage>
+          )}
+        </React.Fragment>
+      ))}
+
+      {isTyping && <TypingIndicator />}
+
+      {showSuggestions && (
+        <div className="mt-8 border-t border-line pt-5">
+          <h4 className="text-xs uppercase tracking-wider font-semibold text-slate-500 mb-3">
+            {t('results.suggestionsLabel')}
+          </h4>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {SUGGESTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => onSelectPrompt(t(opt.key))}
+                className="group flex items-center gap-3 p-3 border border-line rounded-xl hover:border-ink hover:bg-surface text-left transition-colors min-h-[48px]"
+              >
+                <span className="text-base shrink-0" aria-hidden="true">{opt.icon}</span>
+                <span className="text-slate-700 group-hover:text-ink text-sm leading-snug">
+                  {t(opt.key)}
+                </span>
+                <span className="ml-auto text-slate-400 group-hover:text-ink transition-colors" aria-hidden="true">→</span>
+              </button>
+            ))}
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };
