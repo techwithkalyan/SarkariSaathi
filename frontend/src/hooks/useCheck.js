@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store';
 import { sendChatMessage } from '../services/api';
-import { formatReply } from '../utils/replyText';
+import { resolveCheck } from '../lib/checkRunner';
 
 // A page that auto-runs a check mounts twice under React StrictMode, so the
 // profile-only request is shared until it settles instead of being sent twice.
@@ -12,6 +12,9 @@ let inFlightCheck = null;
  * Runs one eligibility check (or a follow-up question) and keeps the newest
  * match set in the store, so /results and /checklist can read it without
  * asking the server again. Returns an error message, or null on success.
+ *
+ * Where the answer comes from (API, or the bundled dataset when the network is
+ * gone) is decided in `resolveCheck`, which is where that decision is tested.
  */
 export const useCheck = () => {
   const { i18n } = useTranslation();
@@ -28,43 +31,44 @@ export const useCheck = () => {
         setTyping(true);
 
         try {
-          const response = await sendChatMessage({
-            user_id: 'user-123',
-            language: i18n.language,
+          const outcome = await resolveCheck({
             profile: currentProfile,
-            message: messageText,
+            messageText,
+            language: i18n.language,
+            t: i18n.t.bind(i18n),
+            isOnline: typeof navigator === 'undefined' || navigator.onLine !== false,
+            send: () =>
+              sendChatMessage({
+                user_id: 'user-123',
+                language: i18n.language,
+                profile: currentProfile,
+                message: messageText,
+              }),
           });
 
-          if (response.status === 'success') {
-            const { schemes = [], summary_local, summary_en, reply } = response.data || {};
-
-            if (messageText) {
-              // Follow-ups are answered by the backend as structured data and
-              // written out here, in the language the interface is using.
-              const text = formatReply(reply, i18n.t.bind(i18n), i18n.language)
-                || summary_local
-                || summary_en
-                || '';
-              addMessage({ sender: 'bot', text });
-            } else {
-              const text = summary_local || summary_en || '';
-              setResults({ schemes, summary: text });
-              addMessage({ sender: 'bot', text, schemes, isFirstMessage: true });
-            }
-            return null;
+          if (outcome.kind === 'results') {
+            setResults({
+              schemes: outcome.schemes,
+              summary: outcome.summary,
+              unlock: outcome.unlock,
+              offline: outcome.offline,
+            });
+            addMessage({
+              sender: 'bot',
+              text: outcome.botText,
+              schemes: outcome.schemes,
+              isFirstMessage: true,
+            });
+          } else {
+            addMessage({ sender: 'bot', text: outcome.botText });
           }
 
-          // The server's own error text is English and technical; keep it in the
-          // console and show one sentence in the language the interface uses.
-          console.error('Chat error:', response.error_message);
-          const errorText = i18n.t('messages.errorBody');
-          addMessage({ sender: 'bot', text: errorText });
-          return errorText;
+          return outcome.kind === 'failed' ? outcome.botText : null;
         } catch (error) {
-          console.error('API Error:', error);
-          const offlineText = i18n.t('messages.offlineBody');
-          addMessage({ sender: 'bot', text: offlineText });
-          return offlineText;
+          console.error('Check failed:', error);
+          const text = i18n.t('messages.errorBody');
+          addMessage({ sender: 'bot', text });
+          return text;
         } finally {
           setTyping(false);
         }
@@ -78,7 +82,7 @@ export const useCheck = () => {
       });
       return inFlightCheck;
     },
-    [profile, i18n.language, addMessage, setTyping, setResults]
+    [profile, i18n, addMessage, setTyping, setResults]
   );
 
   return { runCheck };

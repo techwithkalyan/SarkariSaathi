@@ -10,6 +10,7 @@ import { isProfileComplete } from '../utils/profile';
 import { occupationLabel } from '../constants/occupations';
 import { genderLabel } from '../constants/genders';
 import { LANGUAGES } from '../constants/languages';
+import { formatUnlock } from '../utils/unlockText';
 
 // Composer grows to this many pixels, then scrolls (single source of truth)
 const MAX_COMPOSER_HEIGHT = 152;
@@ -35,6 +36,8 @@ const Results = () => {
     messages,
     isTyping,
     matchedSchemes,
+    unlock,
+    offline,
     profile,
     addMessage,
     clearMessages,
@@ -50,6 +53,7 @@ const Results = () => {
   const autoRan = useRef(false);
 
   const ready = isProfileComplete(profile);
+  const unlockText = formatUnlock(unlock, t, i18n.language);
 
   // A direct visit to /results (bookmark, refresh) reruns the check once from
   // the saved profile instead of showing an empty page.
@@ -171,6 +175,11 @@ const Results = () => {
             <p className="text-sm font-semibold text-ink mb-0">
               {t('results.matched', { count: matchedSchemes.length })}
             </p>
+            {offline && (
+              <span className="rounded-pill border border-line-strong bg-white px-2.5 py-1 text-xs font-semibold text-slate-600">
+                {t('offline.badge')}
+              </span>
+            )}
             <Link
               to="/checklist"
               className="tap-target ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-line-strong bg-white text-sm font-semibold text-ink hover:border-ink transition-colors min-h-[38px]"
@@ -180,6 +189,9 @@ const Results = () => {
             </Link>
           </div>
           <div className="container max-w-3xl pb-2.5">
+            {unlockText && (
+              <p className="text-sm text-ink font-medium mb-2">{unlockText}</p>
+            )}
             <p className="text-xs text-slate-500 mb-0">{t('results.notice')}</p>
           </div>
         </div>

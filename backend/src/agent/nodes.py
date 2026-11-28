@@ -51,6 +51,7 @@ async def generate_response(state: AgentState) -> AgentState:
     """
     from src.agent.replies import build_reply, detect_intent
     from src.agent.summary import build_summary
+    from src.eligibility.matcher import near_miss_unlocks
 
     message = (state.get("message") or "").strip()
     summary = build_summary(
@@ -64,6 +65,9 @@ async def generate_response(state: AgentState) -> AgentState:
         "total_matched": len(state["matched_schemes"]),
         "summary_en": summary["en"],
         "summary_local": summary.get("local", summary["en"]),
+        # The one condition that would add the most schemes, as data: the
+        # frontend writes the sentence in the citizen's language.
+        "unlock": near_miss_unlocks(state["profile"], state["matched_schemes"]),
     }
 
     if message:

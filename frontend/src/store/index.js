@@ -27,11 +27,14 @@ export const useAppStore = create((set, get) => ({
   // /checklist can be opened, refreshed and printed without re-querying.
   matchedSchemes: [],
   resultSummary: '',
+  // { rule, count, ... } for the one condition that would add the most schemes
+  unlock: null,
+  offline: false,
 
-  setResults: ({ schemes = [], summary = '' }) =>
-    set({ matchedSchemes: schemes, resultSummary: summary }),
+  setResults: ({ schemes = [], summary = '', unlock = null, offline = false }) =>
+    set({ matchedSchemes: schemes, resultSummary: summary, unlock, offline }),
 
-  clearResults: () => set({ matchedSchemes: [], resultSummary: '' }),
+  clearResults: () => set({ matchedSchemes: [], resultSummary: '', unlock: null, offline: false }),
 
   updateProfile: (updates) => {
     set((state) => {

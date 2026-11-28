@@ -99,6 +99,17 @@ if (sentryDsn) {
     });
 }
 
+// Offline-first: one install keeps the shell, the dataset and every asset a
+// page has fetched available with no network. Registered in the built app only,
+// so a dev server never serves last build's files back to you.
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {
+      // A browser that refuses the worker still gets the online app.
+    });
+  });
+}
+
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <AppErrorBoundary>

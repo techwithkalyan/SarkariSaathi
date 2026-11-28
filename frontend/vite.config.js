@@ -1,8 +1,45 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
+// The browser matcher needs the same dataset the backend ships. Serving and
+// emitting the backend's own file keeps exactly one copy in the repository, so
+// a scheme edited there is live in the browser build with no sync step.
+const DATASET = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../backend/src/database/schemes.json',
+);
+
+const datasetPlugin = () => ({
+  name: 'sarkari-schemes-dataset',
+
+  configureServer(server) {
+    server.middlewares.use('/schemes.json', (_request, response, next) => {
+      fs.readFile(DATASET, (error, data) => {
+        if (error) {
+          next(error);
+          return;
+        }
+        response.setHeader('Content-Type', 'application/json');
+        response.setHeader('Cache-Control', 'no-cache');
+        response.end(data);
+      });
+    });
+  },
+
+  generateBundle() {
+    this.emitFile({
+      type: 'asset',
+      fileName: 'schemes.json',
+      source: fs.readFileSync(DATASET, 'utf-8'),
+    });
+  },
+});
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), datasetPlugin()],
   build: {
     rollupOptions: {
       output: {

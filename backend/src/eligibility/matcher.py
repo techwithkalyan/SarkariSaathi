@@ -12,6 +12,7 @@ from src.eligibility.rules import (
     age_match_score,
     load_schemes_data,
     parse_income,
+    rejection_reason,
 )
 
 
@@ -144,6 +145,51 @@ def describe_match(scheme: dict, profile: dict) -> list[str]:
         for fact in describe_match_facts(scheme, profile)
         if fact["rule"] in _ENGLISH_REASONS
     ]
+
+# When two groups of near misses are the same size, lead with the condition a
+# citizen can actually do something about.
+UNLOCK_PRIORITY = ("income", "land", "state", "age", "gender", "disability")
+
+
+def near_miss_unlocks(profile: dict, matched_schemes: list) -> dict | None:
+    """The single condition that would add the most schemes to this match set.
+
+    Every bundled scheme that is not already shown is re-run through the same
+    rules that hid it, and the one rejection it hit is grouped. Groups merge only
+    when the required condition is identical, so a count can never bundle one
+    income ceiling together with a different one.
+    """
+    matched_ids = {
+        scheme.get("scheme_id") or scheme.get("id") for scheme in matched_schemes
+    }
+
+    groups: dict[tuple, dict] = {}
+    for scheme in load_schemes_data():
+        scheme_id = scheme.get("scheme_id")
+        if not scheme_id or scheme_id in matched_ids:
+            continue
+
+        reason = rejection_reason(scheme, profile)
+        if not reason:
+            continue
+
+        key = (reason["rule"],) + tuple(
+            sorted((name, str(value)) for name, value in reason.items() if name != "rule")
+        )
+        group = groups.get(key)
+        if group is None:
+            group = groups[key] = {"rule": reason["rule"], "count": 0}
+            group.update({name: value for name, value in reason.items() if name != "rule"})
+        group["count"] += 1
+
+    if not groups:
+        return None
+
+    return sorted(
+        groups.values(),
+        key=lambda group: (-group["count"], UNLOCK_PRIORITY.index(group["rule"])),
+    )[0]
+
 
 def match_schemes_for_profile(profile: dict, language: str, top_k: int = 20):
     """

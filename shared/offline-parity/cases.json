@@ -1,0 +1,367 @@
+[
+  {
+    "profile": {
+      "age": "18-25",
+      "monthly_income": "60000",
+      "state": "Telangana",
+      "occupation": "farmer",
+      "gender": "Female",
+      "family_size": 4,
+      "has_land": true,
+      "land_size_acres": 2
+    },
+    "schemes": [
+      {
+        "id": "rythu-bandhu-009",
+        "band": "strong"
+      },
+      {
+        "id": "kisan-samman-002",
+        "band": "strong"
+      },
+      {
+        "id": "pm-jjby-010",
+        "band": "strong"
+      },
+      {
+        "id": "sukanya-samriddhi-007",
+        "band": "strong"
+      },
+      {
+        "id": "pm-mudra-015",
+        "band": "likely"
+      },
+      {
+        "id": "standup-india-006",
+        "band": "likely"
+      }
+    ],
+    "unlock": {
+      "rule": "income",
+      "count": 4,
+      "cap": 25000.0
+    }
+  },
+  {
+    "profile": {
+      "age": "25-35",
+      "monthly_income": "8000",
+      "state": "Bihar",
+      "occupation": "laborer",
+      "gender": "Male",
+      "family_size": 5,
+      "has_land": false,
+      "land_size_acres": 0
+    },
+    "schemes": [
+      {
+        "id": "atal-pension-012",
+        "band": "strong"
+      },
+      {
+        "id": "ayushman-bharat-003",
+        "band": "strong"
+      },
+      {
+        "id": "pm-jjby-010",
+        "band": "strong"
+      },
+      {
+        "id": "nrega-011",
+        "band": "likely"
+      },
+      {
+        "id": "pm-mudra-015",
+        "band": "likely"
+      },
+      {
+        "id": "standup-india-006",
+        "band": "likely"
+      },
+      {
+        "id": "pm-svanidhi-004",
+        "band": "likely"
+      }
+    ],
+    "unlock": {
+      "rule": "land",
+      "count": 3
+    }
+  },
+  {
+    "profile": {
+      "age": "35-50",
+      "monthly_income": "15000",
+      "state": "Tamil Nadu",
+      "occupation": "vendor",
+      "gender": "Female",
+      "family_size": 3,
+      "has_land": false,
+      "land_size_acres": 0
+    },
+    "schemes": [
+      {
+        "id": "pm-jjby-010",
+        "band": "strong"
+      },
+      {
+        "id": "pm-mudra-015",
+        "band": "strong"
+      },
+      {
+        "id": "pmmvy-005",
+        "band": "strong"
+      },
+      {
+        "id": "sukanya-samriddhi-007",
+        "band": "strong"
+      },
+      {
+        "id": "atal-pension-012",
+        "band": "likely"
+      },
+      {
+        "id": "ayushman-bharat-003",
+        "band": "likely"
+      },
+      {
+        "id": "standup-india-006",
+        "band": "likely"
+      }
+    ],
+    "unlock": {
+      "rule": "land",
+      "count": 3
+    }
+  },
+  {
+    "profile": {
+      "age": "60+",
+      "monthly_income": "20000",
+      "state": "Karnataka",
+      "occupation": "farmer",
+      "gender": "Male",
+      "family_size": 2,
+      "has_land": true,
+      "land_size_acres": 1.5
+    },
+    "schemes": [
+      {
+        "id": "kisan-samman-002",
+        "band": "strong"
+      },
+      {
+        "id": "ayushman-bharat-003",
+        "band": "likely"
+      },
+      {
+        "id": "pm-awas-001",
+        "band": "likely"
+      },
+      {
+        "id": "pm-mudra-015",
+        "band": "likely"
+      },
+      {
+        "id": "standup-india-006",
+        "band": "likely"
+      }
+    ],
+    "unlock": {
+      "rule": "gender",
+      "count": 3,
+      "genders": [
+        "Female"
+      ]
+    }
+  },
+  {
+    "profile": {
+      "age": "25-35",
+      "monthly_income": "30000",
+      "state": "Maharashtra",
+      "occupation": "student",
+      "gender": "Male",
+      "family_size": 4,
+      "has_land": false,
+      "land_size_acres": 0
+    },
+    "schemes": [
+      {
+        "id": "pm-jjby-010",
+        "band": "strong"
+      },
+      {
+        "id": "pm-mudra-015",
+        "band": "likely"
+      },
+      {
+        "id": "standup-india-006",
+        "band": "likely"
+      }
+    ],
+    "unlock": {
+      "rule": "land",
+      "count": 3
+    }
+  },
+  {
+    "profile": {
+      "age": "35-50",
+      "monthly_income": "50000",
+      "state": "Uttar Pradesh",
+      "occupation": "unorganized sector",
+      "gender": "Female",
+      "family_size": 6,
+      "has_land": false,
+      "land_size_acres": 0
+    },
+    "schemes": [
+      {
+        "id": "pm-jjby-010",
+        "band": "strong"
+      },
+      {
+        "id": "sukanya-samriddhi-007",
+        "band": "strong"
+      },
+      {
+        "id": "pm-mudra-015",
+        "band": "likely"
+      },
+      {
+        "id": "standup-india-006",
+        "band": "likely"
+      }
+    ],
+    "unlock": {
+      "rule": "income",
+      "count": 3,
+      "cap": 25000.0
+    }
+  },
+  {
+    "profile": {
+      "age": "18-25",
+      "monthly_income": "12000",
+      "state": "Andhra Pradesh",
+      "occupation": "farmer",
+      "gender": "Male",
+      "family_size": 4,
+      "has_land": true,
+      "land_size_acres": 3
+    },
+    "schemes": [
+      {
+        "id": "kisan-samman-002",
+        "band": "strong"
+      },
+      {
+        "id": "ayushman-bharat-003",
+        "band": "strong"
+      },
+      {
+        "id": "pm-awas-001",
+        "band": "strong"
+      },
+      {
+        "id": "pm-jjby-010",
+        "band": "strong"
+      },
+      {
+        "id": "atal-pension-012",
+        "band": "likely"
+      },
+      {
+        "id": "pm-mudra-015",
+        "band": "likely"
+      },
+      {
+        "id": "standup-india-006",
+        "band": "likely"
+      }
+    ],
+    "unlock": {
+      "rule": "income",
+      "count": 2,
+      "cap": 10000.0
+    }
+  },
+  {
+    "profile": {
+      "age": "50-60",
+      "monthly_income": "100000",
+      "state": "West Bengal",
+      "occupation": "vendor",
+      "gender": "Other",
+      "family_size": 2,
+      "has_land": false,
+      "land_size_acres": 0
+    },
+    "schemes": [
+      {
+        "id": "pm-mudra-015",
+        "band": "strong"
+      },
+      {
+        "id": "pm-jjby-010",
+        "band": "likely"
+      },
+      {
+        "id": "standup-india-006",
+        "band": "likely"
+      }
+    ],
+    "unlock": {
+      "rule": "land",
+      "count": 3
+    }
+  },
+  {
+    "profile": {
+      "age": "25-35",
+      "monthly_income": "5000",
+      "state": "Kerala",
+      "occupation": "laborer",
+      "gender": "Male",
+      "family_size": 3,
+      "has_land": false,
+      "land_size_acres": 0,
+      "is_disabled": true
+    },
+    "schemes": [
+      {
+        "id": "atal-pension-012",
+        "band": "strong"
+      },
+      {
+        "id": "ayushman-bharat-003",
+        "band": "strong"
+      },
+      {
+        "id": "nrega-011",
+        "band": "strong"
+      },
+      {
+        "id": "pm-jjby-010",
+        "band": "strong"
+      },
+      {
+        "id": "pm-mudra-015",
+        "band": "likely"
+      },
+      {
+        "id": "pm-svanidhi-004",
+        "band": "likely"
+      },
+      {
+        "id": "standup-india-006",
+        "band": "likely"
+      }
+    ],
+    "unlock": {
+      "rule": "land",
+      "count": 3
+    }
+  }
+]

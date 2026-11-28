@@ -109,42 +109,46 @@ def age_bounds(profile: dict) -> tuple[int, int] | None:
         return (int(numbers[0]), 120)
     return None
 
-def check_eligibility(scheme_id: str, profile: dict) -> bool:
-    """Strict eligibility check. If False, scheme is dropped completely."""
-    scheme = get_raw_scheme(scheme_id)
-    if not scheme:
-        return False
-        
-    rules = scheme.get("eligibility_rules", {})
+def rejection_reason(scheme: dict, profile: dict) -> dict | None:
+    """The single rule that rejects this scheme, or None when it passes.
+
+    `check_eligibility` is this same function with the reason discarded, so the
+    near-miss line on the results screen can never disagree with which schemes
+    were actually shown. Checks run in a fixed order and the first rule the
+    profile fails is the one reported.
+    """
+    rules = scheme.get("eligibility_rules", {}) or {}
     if not rules:
-        return True # no rules, everyone is eligible
-        
+        return None  # no written rules, everyone is eligible
+
     if rules.get("has_land") and not profile.get("has_land"):
-        return False
+        return {"rule": "land"}
 
     if rules.get("is_disabled") and not profile.get("is_disabled"):
-        return False
+        return {"rule": "disability"}
 
-    # State-reserved scheme: only offer it to residents of the listed states
-    scheme_states = [
-        s.lower() for s in (rules.get("states") or scheme.get("state_list") or ["all"])
-    ]
+    # State-reserved scheme: only offered to residents of the listed states.
+    # Official English state names are kept as published; only the comparison
+    # is case-insensitive.
+    raw_states = rules.get("states") or scheme.get("state_list") or ["all"]
+    scheme_states = [str(s).strip().lower() for s in raw_states]
     user_state = (profile.get("state") or "").strip().lower()
     if "all" not in scheme_states and user_state and user_state not in scheme_states:
-        return False
+        return {"rule": "state", "states": [str(s) for s in raw_states if str(s).lower() != "all"]}
 
-    # Gender-reserved scheme (maternity, girl-child, women-headed households)
-    scheme_genders = [g.lower() for g in (rules.get("gender") or [])]
+    # Gender-reserved scheme (maternity, girl-child, women-headed households).
+    raw_genders = rules.get("gender") or []
+    scheme_genders = [str(g).strip().lower() for g in raw_genders]
     user_gender = (profile.get("gender") or "").strip().lower()
     if scheme_genders and user_gender and user_gender not in scheme_genders:
-        return False
+        return {"rule": "gender", "genders": [str(g).capitalize() for g in raw_genders]}
 
     # Income ceiling: a household above the cap for a below-poverty-line scheme
     # must not see that scheme at all.
     cap = income_cap(rules)
     income = parse_income(profile.get("monthly_income"))
     if cap is not None and income is not None and income > cap:
-        return False
+        return {"rule": "income", "cap": cap}
 
     # Statutory age window: only drop when the whole age group is outside it.
     # A group that straddles the limit (e.g. 35-50 vs a 40 ceiling) is kept and
@@ -155,11 +159,20 @@ def check_eligibility(scheme_id: str, profile: dict) -> bool:
         age_min = rules.get("age_min")
         age_max = rules.get("age_max")
         if age_min is not None and oldest < age_min:
-            return False
+            return {"rule": "age", "min": age_min, "max": age_max}
         if age_max is not None and youngest > age_max:
-            return False
+            return {"rule": "age", "min": age_min, "max": age_max}
 
-    return True
+    return None
+
+
+def check_eligibility(scheme_id: str, profile: dict) -> bool:
+    """Strict eligibility check. If False, scheme is dropped completely."""
+    scheme = get_raw_scheme(scheme_id)
+    if not scheme:
+        return False
+    return rejection_reason(scheme, profile) is None
+
 
 def income_match_score(scheme: dict, profile: dict) -> float:
     """0..1 fit against the scheme's income ceiling (1.0 when it has none)."""
