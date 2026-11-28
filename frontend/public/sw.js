@@ -8,17 +8,16 @@
    Bump VERSION to retire every previous cache in one go. */
 
 const VERSION = 'v1';
-const SHELL_CACHE = `sarkari-shell-${VERSION}`;
-const RUNTIME_CACHE = `sarkari-runtime-${VERSION}`;
+const CACHE = `sarkari-${VERSION}`;
 
 // Vite fingerprints JS and CSS, so those are cached as they are fetched; these
 // are the stable URLs that have to be there before the first offline visit.
-const SHELL_ASSETS = ['/', '/index.html', '/schemes.json', '/manifest.json', '/favicon.svg'];
+const SHELL_ASSETS = ['/index.html', '/schemes.json', '/manifest.json', '/favicon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
-      .open(SHELL_CACHE)
+      .open(CACHE)
       .then((cache) => cache.addAll(SHELL_ASSETS))
       .then(() => self.skipWaiting()),
   );
@@ -28,26 +27,20 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches
       .keys()
-      .then((keys) =>
-        Promise.all(
-          keys
-            .filter((key) => key !== SHELL_CACHE && key !== RUNTIME_CACHE)
-            .map((key) => caches.delete(key)),
-        ),
-      )
+      .then((keys) => Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))))
       .then(() => self.clients.claim()),
   );
 });
 
 // Every route is client-side, so any navigation resolves to the same shell.
 const networkFirst = async (request) => {
-  const cache = await caches.open(SHELL_CACHE);
+  const cache = await caches.open(CACHE);
   try {
     const response = await fetch(request);
     if (response && response.ok) cache.put('/index.html', response.clone());
     return response;
   } catch (error) {
-    const cached = (await cache.match('/index.html')) || (await cache.match('/'));
+    const cached = await cache.match('/index.html');
     if (cached) return cached;
     throw error;
   }
@@ -56,7 +49,7 @@ const networkFirst = async (request) => {
 // The dataset is the one file that changes without a new build, so serve the
 // cached copy at once and refresh it in the background.
 const staleWhileRevalidate = async (request) => {
-  const cache = await caches.open(SHELL_CACHE);
+  const cache = await caches.open(CACHE);
   const cached = await cache.match('/schemes.json');
 
   const network = fetch(request)
@@ -76,7 +69,7 @@ const cacheFirst = async (request) => {
 
   const response = await fetch(request);
   if (response && response.ok) {
-    const cache = await caches.open(RUNTIME_CACHE);
+    const cache = await caches.open(CACHE);
     cache.put(request, response.clone());
   }
   return response;

@@ -141,9 +141,6 @@ export const rejectionReason = (scheme, profile = {}) => {
   return null;
 };
 
-/** Strict eligibility check: true when no rule rejects the scheme. */
-export const checkEligibility = (scheme, profile) => rejectionReason(scheme, profile) === null;
-
 /** 0..1 fit against the scheme's income ceiling (1 when it has none). */
 export const incomeMatchScore = (scheme, profile = {}) => {
   const cap = incomeCap(rulesOf(scheme));
@@ -250,30 +247,6 @@ export const describeMatchFacts = (scheme, profile = {}) => {
 
   return facts;
 };
-
-// Python formats with "{:,.0f}", i.e. plain thousands grouping.
-const plainMoney = (amount) => `₹${Math.round(Number(amount)).toLocaleString('en-US')}`;
-
-const ENGLISH_REASONS = {
-  income_none: () => 'no income ceiling',
-  income_under: (fact) => `income ${plainMoney(fact.income)}/month is under ${plainMoney(fact.cap)}`,
-  age_none: () => 'no age limit',
-  age_between: (fact) => `age group ${fact.band} fits ${fact.min}-${fact.max}`,
-  age_min: (fact) => `age group ${fact.band} is ${fact.min}+`,
-  age_max: (fact) => `age group ${fact.band} is under ${fact.max}`,
-  occupation_all: () => 'open to every occupation',
-  occupation_covered: (fact) => `${fact.occupation} is a covered occupation`,
-  state_all: (fact) => `central scheme, available in ${fact.state}`,
-  state_scheme: (fact) => `state scheme for ${fact.state}`,
-  land: () => 'land ownership requirement met',
-  gender: (fact) => `open to ${(fact.genders || []).join('/')}`,
-};
-
-/** English rendering of `describeMatchFacts`, for older clients. */
-export const describeMatch = (scheme, profile = {}) =>
-  describeMatchFacts(scheme, profile)
-    .filter((fact) => fact.rule in ENGLISH_REASONS)
-    .map((fact) => ENGLISH_REASONS[fact.rule](fact));
 
 /** The official application portal recorded for a scheme, or "". */
 export const portalLink = (scheme) => {
@@ -389,7 +362,6 @@ export const matchSchemesForProfile = (schemes, profile = {}, { topK = 20 } = {}
     details.eligibility_match_score = score;
     details.match_band = band;
     details.match_facts = describeMatchFacts(raw, profile);
-    details.match_reasons = describeMatch(raw, profile);
     details.apply_link = portalLink(raw);
     details.state_specific = profile.state;
 

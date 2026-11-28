@@ -6,26 +6,20 @@
    never edited in one place and stale in another. */
 
 let pending = null;
-let cached = null;
 
-export const loadSchemes = async () => {
-  if (cached) return cached;
-  if (pending) return pending;
-
-  pending = fetch('/schemes.json')
-    .then((response) => {
-      if (!response.ok) throw new Error(`Dataset unavailable (${response.status})`);
-      return response.json();
-    })
-    .then((schemes) => {
-      cached = schemes;
-      pending = null;
-      return schemes;
-    })
-    .catch((error) => {
-      pending = null;
-      throw error;
-    });
+export const loadSchemes = () => {
+  if (!pending) {
+    pending = fetch('/schemes.json')
+      .then((response) => {
+        if (!response.ok) throw new Error(`Dataset unavailable (${response.status})`);
+        return response.json();
+      })
+      // A failed fetch is retried on the next check instead of remembered.
+      .catch((error) => {
+        pending = null;
+        throw error;
+      });
+  }
 
   return pending;
 };
