@@ -1,6 +1,7 @@
 import json
 import os
 import re
+from collections.abc import Iterator
 
 # Schemes store income ceilings as the buckets the wizard collects.
 # "50k+" is open-ended, so it imposes no ceiling.
@@ -15,6 +16,9 @@ INCOME_BUCKET_CAPS = {
 # Buckets are ranges, not numbers, so a rule is only enforced as a hard cutoff
 # when the whole bucket sits outside it; a partial overlap is a score penalty.
 AGE_BUCKETS = {
+    "0-5": (0, 5),
+    "6-12": (6, 12),
+    "13-17": (13, 17),
     "18-25": (18, 25),
     "25-35": (25, 35),
     "35-50": (35, 50),
@@ -25,7 +29,7 @@ AGE_BUCKETS = {
 
 # One check matches ~20 schemes and reads their rules several times each, so
 # the bundled dataset is parsed once per file version instead of per lookup.
-_SCHEMES_CACHE = {"mtime": None, "data": []}
+_SCHEMES_CACHE = {"mtime": None, "data": [], "by_id": {}}
 
 
 def load_schemes_data():
@@ -43,10 +47,18 @@ def load_schemes_data():
 
     _SCHEMES_CACHE["mtime"] = mtime
     _SCHEMES_CACHE["data"] = data
+    by_id = {}
+    for scheme in data:
+        scheme_id = scheme.get("scheme_id")
+        if scheme_id:
+            by_id.setdefault(scheme_id, scheme)
+    _SCHEMES_CACHE["by_id"] = by_id
     return data
 
 def get_raw_scheme(scheme_id: str) -> dict:
     schemes = load_schemes_data()
+    if schemes is _SCHEMES_CACHE["data"]:
+        return _SCHEMES_CACHE["by_id"].get(scheme_id, {})
     for s in schemes:
         if s.get("scheme_id") == scheme_id:
             return s
@@ -109,23 +121,17 @@ def age_bounds(profile: dict) -> tuple[int, int] | None:
         return (int(numbers[0]), 120)
     return None
 
-def rejection_reason(scheme: dict, profile: dict) -> dict | None:
-    """The single rule that rejects this scheme, or None when it passes.
-
-    `check_eligibility` is this same function with the reason discarded, so the
-    near-miss line on the results screen can never disagree with which schemes
-    were actually shown. Checks run in a fixed order and the first rule the
-    profile fails is the one reported.
-    """
+def _rejection_reason_candidates(scheme: dict, profile: dict) -> Iterator[dict]:
+    """Yield failed recorded rules in the same order used by eligibility checks."""
     rules = scheme.get("eligibility_rules", {}) or {}
     if not rules:
-        return None  # no written rules, everyone is eligible
+        return  # no written rules, everyone is eligible
 
     if rules.get("has_land") and not profile.get("has_land"):
-        return {"rule": "land"}
+        yield {"rule": "land"}
 
     if rules.get("is_disabled") and not profile.get("is_disabled"):
-        return {"rule": "disability"}
+        yield {"rule": "disability"}
 
     # State-reserved scheme: only offered to residents of the listed states.
     # Official English state names are kept as published; only the comparison
@@ -134,21 +140,27 @@ def rejection_reason(scheme: dict, profile: dict) -> dict | None:
     scheme_states = [str(s).strip().lower() for s in raw_states]
     user_state = (profile.get("state") or "").strip().lower()
     if "all" not in scheme_states and user_state and user_state not in scheme_states:
-        return {"rule": "state", "states": [str(s) for s in raw_states if str(s).lower() != "all"]}
+        yield {
+            "rule": "state",
+            "states": [str(s) for s in raw_states if str(s).lower() != "all"],
+        }
 
     # Gender-reserved scheme (maternity, girl-child, women-headed households).
     raw_genders = rules.get("gender") or []
     scheme_genders = [str(g).strip().lower() for g in raw_genders]
     user_gender = (profile.get("gender") or "").strip().lower()
     if scheme_genders and user_gender and user_gender not in scheme_genders:
-        return {"rule": "gender", "genders": [str(g).capitalize() for g in raw_genders]}
+        yield {
+            "rule": "gender",
+            "genders": [str(g).capitalize() for g in raw_genders],
+        }
 
     # Income ceiling: a household above the cap for a below-poverty-line scheme
     # must not see that scheme at all.
     cap = income_cap(rules)
     income = parse_income(profile.get("monthly_income"))
     if cap is not None and income is not None and income > cap:
-        return {"rule": "income", "cap": cap}
+        yield {"rule": "income", "cap": cap}
 
     # Statutory age window: only drop when the whole age group is outside it.
     # A group that straddles the limit (e.g. 35-50 vs a 40 ceiling) is kept and
@@ -159,11 +171,19 @@ def rejection_reason(scheme: dict, profile: dict) -> dict | None:
         age_min = rules.get("age_min")
         age_max = rules.get("age_max")
         if age_min is not None and oldest < age_min:
-            return {"rule": "age", "min": age_min, "max": age_max}
-        if age_max is not None and youngest > age_max:
-            return {"rule": "age", "min": age_min, "max": age_max}
+            yield {"rule": "age", "min": age_min, "max": age_max}
+        elif age_max is not None and youngest > age_max:
+            yield {"rule": "age", "min": age_min, "max": age_max}
 
-    return None
+
+def rejection_reasons(scheme: dict, profile: dict) -> list[dict]:
+    """Return every recorded hard rule this profile fails for the scheme."""
+    return list(_rejection_reason_candidates(scheme, profile))
+
+
+def rejection_reason(scheme: dict, profile: dict) -> dict | None:
+    """The first rejecting rule, preserving the matcher's established order."""
+    return next(_rejection_reason_candidates(scheme, profile), None)
 
 
 def check_eligibility(scheme_id: str, profile: dict) -> bool:

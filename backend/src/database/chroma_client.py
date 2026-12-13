@@ -1,8 +1,12 @@
 import chromadb
-from chromadb.utils.embedding_functions import DefaultEmbeddingFunction
 import json
 import os
 from src.config import settings
+from src.database.embedding_model import (
+    assert_embedding_metadata,
+    create_embedder,
+    embedding_metadata,
+)
 
 # Global client
 chroma_client = None
@@ -16,7 +20,7 @@ async def init_chroma():
     chroma_client = chromadb.PersistentClient(path=settings.CHROMA_PERSISTENT_PATH)
     
     # Init embedding model
-    embedding_model = DefaultEmbeddingFunction()
+    embedding_model = create_embedder()
     
     # Check if schemes.json exists
     schemes_path = os.path.join(os.path.dirname(__file__), 'schemes.json')
@@ -32,7 +36,7 @@ async def init_chroma():
     for lang in settings.SUPPORTED_LANGUAGES.split(","):
         collection = chroma_client.get_or_create_collection(
             name=f"schemes_{lang}",
-            metadata={"language": lang}
+            metadata={"language": lang, **embedding_metadata()}
         )
         
         # Check if already populated to avoid re-indexing every startup
@@ -51,7 +55,8 @@ async def init_chroma():
                     "scheme_id": scheme['scheme_id'],
                     "name": scheme.get('name', ''),
                     "benefit_amount": scheme.get('benefit_amount', ''),
-                    "state_list": json.dumps(scheme.get('state_list', ['all']))
+                    "state_list": json.dumps(scheme.get('state_list', ['all'])),
+                    **embedding_metadata(),
                 }]
             )
 
@@ -61,6 +66,7 @@ def query_schemes(query_text: str, language: str, top_k: int = 10):
         raise Exception("ChromaDB not initialized")
         
     collection = chroma_client.get_collection(f"schemes_{language}")
+    assert_embedding_metadata(collection.metadata, f"Chroma collection schemes_{language}")
     
     query_embedding = embedding_model([query_text])[0]
     
@@ -68,6 +74,9 @@ def query_schemes(query_text: str, language: str, top_k: int = 10):
         query_embeddings=[query_embedding],
         n_results=top_k
     )
+    metadatas = results.get("metadatas") or [[]]
+    for metadata in metadatas[0]:
+        assert_embedding_metadata(metadata, "Chroma vector")
     
     return results
 

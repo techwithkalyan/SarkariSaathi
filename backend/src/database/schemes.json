@@ -12,6 +12,7 @@
       "has_land": true
     },
     "state_list": ["all"],
+    "application_mode": "offline",
     "required_documents": ["Aadhaar", "Bank Account", "Land Deed", "Job Card"],
     "steps_to_apply": [
       {
@@ -35,6 +36,12 @@
       "has_land": true
     },
     "state_list": ["all"],
+    "application_mode": "online",
+    "benefit_details": {
+      "type": "cash",
+      "amount": 6000,
+      "period": "year"
+    },
     "required_documents": ["Aadhaar", "Bank Account", "Land Records"],
     "steps_to_apply": [
       {
@@ -56,6 +63,7 @@
       "states": ["all"]
     },
     "state_list": ["all"],
+    "application_mode": "mixed",
     "required_documents": ["Aadhaar", "Ration Card", "Mobile Number"],
     "steps_to_apply": [
       {
@@ -78,6 +86,7 @@
       "states": ["all"]
     },
     "state_list": ["all"],
+    "application_mode": "mixed",
     "required_documents": ["Aadhaar linked with mobile", "Vending Certificate (CoV)"],
     "steps_to_apply": [
       {
@@ -101,6 +110,7 @@
       "gender": ["female"]
     },
     "state_list": ["all"],
+    "application_mode": "offline",
     "required_documents": ["Aadhaar", "Bank Account", "MCP Card"],
     "steps_to_apply": [
       {
@@ -123,6 +133,7 @@
       "states": ["all"]
     },
     "state_list": ["all"],
+    "application_mode": "mixed",
     "required_documents": ["Aadhaar", "Project Report", "Caste Certificate (if applicable)"],
     "steps_to_apply": [
       {
@@ -145,6 +156,7 @@
       "gender": ["female"]
     },
     "state_list": ["all"],
+    "application_mode": "offline",
     "required_documents": ["Girl child birth certificate", "Guardian Aadhaar"],
     "steps_to_apply": [
       {
@@ -175,6 +187,7 @@
       ]
     },
     "state_list": ["West Bengal"],
+    "application_mode": "offline",
     "required_documents": ["Birth Certificate", "Unmarried Certificate", "Bank Account"],
     "steps_to_apply": [
       {
@@ -198,6 +211,13 @@
       "has_land": true
     },
     "state_list": ["Telangana"],
+    "application_mode": "offline",
+    "benefit_details": {
+      "type": "cash",
+      "amount": 5000,
+      "period": "season",
+      "per_unit": "acre"
+    },
     "required_documents": ["Pattadar Passbook", "Aadhaar", "Bank Account"],
     "steps_to_apply": [
       {
@@ -221,6 +241,7 @@
       "states": ["all"]
     },
     "state_list": ["all"],
+    "application_mode": "mixed",
     "required_documents": ["Aadhaar", "Bank Account (Auto-debit mandate)"],
     "steps_to_apply": [
       {
@@ -243,6 +264,7 @@
       "states": ["all"]
     },
     "state_list": ["all"],
+    "application_mode": "offline",
     "required_documents": ["Aadhaar", "Bank/Post Office Account", "Photograph"],
     "steps_to_apply": [
       {
@@ -266,6 +288,7 @@
       "states": ["all"]
     },
     "state_list": ["all"],
+    "application_mode": "offline",
     "required_documents": ["Aadhaar", "Savings Bank Account"],
     "steps_to_apply": [
       {
@@ -288,6 +311,7 @@
       "states": ["Delhi"]
     },
     "state_list": ["Delhi"],
+    "application_mode": "online",
     "required_documents": ["Aadhaar", "Property Docs", "Electricity Bill"],
     "steps_to_apply": [
       {
@@ -311,6 +335,12 @@
       "gender": ["female"]
     },
     "state_list": ["Karnataka"],
+    "application_mode": "offline",
+    "benefit_details": {
+      "type": "cash",
+      "amount": 2000,
+      "period": "month"
+    },
     "required_documents": ["Aadhaar", "BPL/APL Card", "Bank Account"],
     "steps_to_apply": [
       {
@@ -333,6 +363,7 @@
       "states": ["all"]
     },
     "state_list": ["all"],
+    "application_mode": "mixed",
     "required_documents": ["Aadhaar", "Business Proof", "Bank Statement"],
     "steps_to_apply": [
       {

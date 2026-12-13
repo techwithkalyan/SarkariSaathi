@@ -57,8 +57,10 @@ api.interceptors.response.use(
       }
     }
 
-    // Retry Logic for 429 Too Many Requests or 5xx Server Errors
-    if ((error.response?.status === 429 || error.response?.status >= 500) && (!originalRequest._retryCount || originalRequest._retryCount < 3)) {
+    // Retry only idempotent methods; retrying a chat POST can repeat expensive work.
+    const method = originalRequest?.method?.toLowerCase();
+    const isIdempotent = ['get', 'head', 'options'].includes(method);
+    if (isIdempotent && (error.response?.status === 429 || error.response?.status >= 500) && (!originalRequest._retryCount || originalRequest._retryCount < 3)) {
       originalRequest._retryCount = (originalRequest._retryCount || 0) + 1;
       const delay = Math.pow(2, originalRequest._retryCount) * 1000; // 2s, 4s, 8s
       

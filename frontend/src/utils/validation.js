@@ -9,7 +9,11 @@ export const profileSchema = z.object({
   monthly_income: z.union([z.string(), z.number()])
     .transform(v => String(v).trim())
     .refine(val => val !== '', { message: 'Monthly income is required' })
-    .refine(val => /^\d+$/.test(val), { message: 'Income must contain numbers only' }),
+    .refine((val) => {
+      const amount = val.replace(/^₹\s*/, '');
+      return /^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})*,\d{3})$/.test(amount);
+    }, { message: 'Income must contain numbers only' })
+    .transform(val => val.replace(/^₹\s*/, '').replace(/,/g, '')),
   state: z.string().min(2, { message: 'Please enter a valid state name' }),
   occupation: z.enum(OCCUPATION_VALUES, {
     errorMap: () => ({ message: 'Please select your occupation' }),

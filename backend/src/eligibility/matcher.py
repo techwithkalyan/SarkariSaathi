@@ -1,3 +1,5 @@
+import json
+import logging
 import re
 
 from src.database.firestore_client import get_scheme_details, is_available, query_schemes
@@ -13,7 +15,10 @@ from src.eligibility.rules import (
     load_schemes_data,
     parse_income,
     rejection_reason,
+    rejection_reasons,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def local_scheme_search(query_text: str, top_k: int = 50) -> dict:
@@ -35,31 +40,87 @@ def local_scheme_search(query_text: str, top_k: int = 50) -> dict:
     ids = [scheme_id for _, scheme_id in scored[:top_k] if scheme_id]
     return {"ids": [ids], "documents": [[]], "metadatas": [[]]}
 
+
+def prioritize_schemes_for_query(schemes: list, query_text: str, language: str) -> list:
+    """Rank already-eligible schemes by a free-text query without dropping any."""
+    if not schemes or not query_text.strip():
+        return schemes
+
+    if is_available():
+        try:
+            search_results = query_schemes(query_text, language, top_k=50)
+        except Exception as exc:  # noqa: BLE001 - chat falls back to local search
+            logger.warning(json.dumps({
+                "event": "free_text_vector_fallback",
+                "reason": type(exc).__name__,
+                "fallback": "local",
+            }))
+            search_results = local_scheme_search(query_text, top_k=50)
+    else:
+        search_results = local_scheme_search(query_text, top_k=50)
+
+    result_ids = (
+        search_results.get("ids", [[]])[0]
+        if search_results and search_results.get("ids")
+        else []
+    )
+    rank = {scheme_id: index for index, scheme_id in enumerate(result_ids)}
+    if not rank:
+        return schemes
+
+    indexed = list(enumerate(schemes))
+    indexed.sort(key=lambda pair: (
+        pair[1].get("scheme_id") not in rank,
+        rank.get(pair[1].get("scheme_id"), pair[0]),
+        pair[0],
+    ))
+    return [scheme for _, scheme in indexed]
+
+
 def calculate_match_details(scheme: dict, profile: dict) -> dict:
     """
     Grade how well a scheme fits the profile.
 
     Returns a weighted score (ordering only) plus a band, which is what the
     card actually shows:
-      strong - every condition we can check is fully satisfied
-      likely - eligible, but some conditions only partly fit
-      check  - eligible on the hard rules, but several conditions don't line up
+      strong - every listed condition is confirmed
+      likely - a condition is partial or could not be checked
+      check  - review several conditions with the department
     """
     income_fit = income_match_score(scheme, profile)
     age_fit = age_match_score(scheme, profile)
     occupation_match = check_occupation_match(scheme, profile)
     state_match = check_state_match(scheme, profile)
+    genders = [
+        str(gender).strip().lower()
+        for gender in (get_scheme_rules(scheme.get("scheme_id", "")).get("gender") or [])
+    ]
+    user_gender = str(profile.get("gender") or "").strip().lower()
+    gender_match = not genders or user_gender in genders
 
-    # Income 35 / occupation 25 / state 15 / age 15
-    score = (35 * income_fit + 25 * occupation_match + 15 * state_match + 15 * age_fit) / 90
+    # Income 35 / occupation 25 / state 15 / age 15 / gender 10
+    score = (
+        35 * income_fit
+        + 25 * occupation_match
+        + 15 * state_match
+        + 15 * age_fit
+        + 10 * gender_match
+    ) / 100
 
-    # A factor scores 0 only when it is out of range, and check_eligibility
-    # already removed those schemes, so "fully met" is the only thing to count.
+    # Hard failures were already removed, so this counts confirmed fit only.
     full_conditions = sum(
-        1 for met in (income_fit >= 1.0, age_fit >= 1.0, occupation_match, state_match) if met
+        1
+        for met in (
+            income_fit >= 1.0,
+            age_fit >= 1.0,
+            occupation_match,
+            state_match,
+            gender_match,
+        )
+        if met
     )
 
-    if full_conditions == 4:
+    if full_conditions == 5:
         band = "strong"
     elif full_conditions >= 2:
         band = "likely"
@@ -115,7 +176,10 @@ def describe_match_facts(scheme: dict, profile: dict) -> list[dict]:
 
     genders = rules.get("gender") or []
     if genders:
-        facts.append({"rule": "gender", "genders": genders})
+        if profile.get("gender"):
+            facts.append({"rule": "gender", "genders": genders})
+        else:
+            facts.append({"rule": "gender_unverified"})
 
     return facts
 
@@ -135,6 +199,7 @@ _ENGLISH_REASONS = {
     "state_scheme": lambda fact: f"state scheme for {fact['state']}",
     "land": lambda fact: "land ownership requirement met",
     "gender": lambda fact: "open to " + "/".join(fact["genders"]),
+    "gender_unverified": lambda fact: "gender requirement could not be checked",
 }
 
 
@@ -191,35 +256,55 @@ def near_miss_unlocks(profile: dict, matched_schemes: list) -> dict | None:
     )[0]
 
 
-def match_schemes_for_profile(profile: dict, language: str, top_k: int = 20):
-    """
-    Two-stage matching:
-    1. Semantic search (broad)
-    2. Rule-based filtering (strict)
-    """
-    
-    # Stage 1: Semantic search (Firestore), with a local schemes.json fallback
-    query = f"{profile.get('occupation')} {profile.get('state')} {profile.get('age')}"
-    if not is_available():
-        # Credentials were checked and are missing; skip the SDK import and the
-        # probe entirely so a check answers from the bundled dataset at once.
-        semantic_results = local_scheme_search(query, top_k=50)
-    else:
-        try:
-            semantic_results = query_schemes(query, language, top_k=50)
-        except Exception as e:  # noqa: BLE001 - unreachable Firestore must not break chat
-            print(f"[matcher] vector search unavailable ({e}); falling back to local schemes.json")
-            semantic_results = local_scheme_search(query, top_k=50)
-    
-    if not semantic_results or not semantic_results['ids'] or len(semantic_results['ids'][0]) == 0:
-        return []
-        
-    # Stage 2: Rule-based filtering
+def almost_eligible_schemes(
+    profile: dict,
+    matched_schemes: list,
+    schemes: list | None = None,
+    limit: int = 3,
+) -> list[dict]:
+    """Return schemes blocked by exactly one recorded hard eligibility rule."""
+    if schemes is None:
+        schemes = load_schemes_data()
+
+    matched_ids = {
+        scheme.get("scheme_id") or scheme.get("id") for scheme in matched_schemes
+    }
+    candidates = []
+    for scheme in schemes:
+        scheme_id = scheme.get("scheme_id")
+        if not scheme_id or scheme_id in matched_ids:
+            continue
+
+        reasons = rejection_reasons(scheme, profile)
+        if len(reasons) != 1:
+            continue
+
+        candidates.append({
+            "scheme_id": scheme_id,
+            "name": scheme.get("name", ""),
+            "reason": reasons[0],
+        })
+
+    candidates.sort(
+        key=lambda candidate: (
+            UNLOCK_PRIORITY.index(candidate["reason"]["rule"]),
+            str(candidate["name"]).casefold(),
+            candidate["scheme_id"],
+        )
+    )
+    return candidates[:max(0, limit)]
+
+
+def match_schemes_for_profile(profile: dict, language: str):
+    """Evaluate every bundled scheme against its recorded hard eligibility rules."""
     matched = []
-    for scheme_id in semantic_results['ids'][0]:
+    schemes = load_schemes_data()
+    for scheme in schemes:
+        scheme_id = scheme.get("scheme_id")
+        if not scheme_id:
+            continue
         if check_eligibility(scheme_id, profile):
-            # Fetch full scheme details
-            scheme_data = get_scheme_details(scheme_id, language)
+            scheme_data = get_scheme_details(scheme_id, language, scheme_data=scheme)
             
             if scheme_data:
                 # Weighted score for ordering, band for what the user is told
@@ -234,4 +319,4 @@ def match_schemes_for_profile(profile: dict, language: str, top_k: int = 20):
     # Sort by match score (descending)
     matched = sorted(matched, key=lambda x: x['eligibility_match_score'], reverse=True)
     
-    return matched[:top_k]
+    return matched

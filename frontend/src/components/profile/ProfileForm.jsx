@@ -9,7 +9,26 @@ import { OCCUPATION_OPTIONS, occupationLabel } from '../../constants/occupations
 import { AGE_BANDS } from '../../constants/ageBands';
 import { GENDER_OPTIONS, genderLabel } from '../../constants/genders';
 import { INDIAN_STATES, POPULAR_STATES } from '../../constants/states';
+import { LANGUAGE_NAMES } from '../../constants/languages';
 import { Button } from '../shared/Button';
+
+const STATE_LANGUAGE_MAP = {
+  'Andhra Pradesh': 'te',
+  Telangana: 'te',
+  Karnataka: 'kn',
+  'Tamil Nadu': 'ta',
+  Bihar: 'hi',
+  Chhattisgarh: 'hi',
+  Delhi: 'hi',
+  Haryana: 'hi',
+  'Himachal Pradesh': 'hi',
+  Jharkhand: 'hi',
+  'Madhya Pradesh': 'hi',
+  Rajasthan: 'hi',
+  'Uttar Pradesh': 'hi',
+  Uttarakhand: 'hi',
+  Chandigarh: 'hi',
+};
 
 // Step titles and hints are i18n keys, resolved at render so a language change
 // applies immediately without rebuilding the form.
@@ -53,9 +72,14 @@ const buildSteps = (language) => [
 const ProfileForm = ({ onSubmit, initialData }) => {
   const { t, i18n } = useTranslation();
   const [currentStep, setCurrentStep] = useState(0);
+  const [isStateSuggestionsOpen, setIsStateSuggestionsOpen] = useState(false);
+  const [activeStateOption, setActiveStateOption] = useState(-1);
+  const [suggestedLanguage, setSuggestedLanguage] = useState(null);
   const isProcessing = useRef(false);
+  const stepHeadingRef = useRef(null);
+  const previousStepRef = useRef(currentStep);
 
-  const { control, handleSubmit, trigger, watch, formState: { errors } } = useForm({
+  const { control, handleSubmit, setFocus, trigger, watch, formState: { errors } } = useForm({
     resolver: zodResolver(profileSchema),
     defaultValues: initialData || {
       age: '',
@@ -71,46 +95,48 @@ const ProfileForm = ({ onSubmit, initialData }) => {
 
   const formValues = watch();
 
-  // Automatic language recommendation based on selected state. Only the
-  // languages this app actually ships are suggested; for a state whose
-  // language we do not offer we leave the current language alone rather than
-  // switching to an untranslated one.
   useEffect(() => {
-    if (formValues.state) {
-      const stateMap = {
-        'Andhra Pradesh': 'te', 'Telangana': 'te',
-        'Karnataka': 'kn',
-        'Tamil Nadu': 'ta',
-        'Bihar': 'hi', 'Chhattisgarh': 'hi', 'Delhi': 'hi', 'Haryana': 'hi', 
-        'Himachal Pradesh': 'hi', 'Jharkhand': 'hi', 'Madhya Pradesh': 'hi', 
-        'Rajasthan': 'hi', 'Uttar Pradesh': 'hi', 'Uttarakhand': 'hi', 'Chandigarh': 'hi',
-      };
-      
-      const targetLang = stateMap[formValues.state];
-      if (targetLang && targetLang !== i18n.language) {
-        i18n.changeLanguage(targetLang);
-        localStorage.setItem('SARKARI_SAATHI_LANG', targetLang);
-      }
-    }
-  }, [formValues.state, i18n]);
+    if (previousStepRef.current === currentStep) return;
+    previousStepRef.current = currentStep;
+    stepHeadingRef.current?.focus();
+  }, [currentStep]);
+
+  useEffect(() => {
+    const targetLanguage = STATE_LANGUAGE_MAP[formValues.state];
+    setSuggestedLanguage(
+      targetLanguage && targetLanguage !== i18n.language ? targetLanguage : null,
+    );
+  }, [formValues.state, i18n.language]);
 
   const steps = buildSteps(i18n.language);
   const activeSteps = steps.filter(step => !step.condition || step.condition(formValues));
-  
+  const totalSteps = activeSteps.length + 1;
+  const isReviewStep = currentStep === activeSteps.length;
+  const currentStepData = isReviewStep ? null : activeSteps[currentStep];
+
+  if (!isReviewStep && !currentStepData) return null;
+
+  const errorMessage = currentStepData && errors[currentStepData.id]
+    ? t(`wizard.errors.${currentStepData.id}`)
+    : undefined;
+
   const handleNext = async () => {
     if (isProcessing.current) return;
     isProcessing.current = true;
 
     try {
-      const stepField = activeSteps[currentStep].id;
+      if (isReviewStep) {
+        await handleSubmit(onSubmit)();
+        return;
+      }
+
+      const stepField = currentStepData.id;
       const isStepValid = await trigger(stepField);
       
       if (isStepValid) {
-        if (currentStep < activeSteps.length - 1) {
-          setCurrentStep(prev => prev + 1);
-        } else {
-          handleSubmit(onSubmit)();
-        }
+        setCurrentStep(prev => prev + 1);
+      } else {
+        setFocus(stepField);
       }
     } finally {
       setTimeout(() => {
@@ -137,12 +163,14 @@ const ProfileForm = ({ onSubmit, initialData }) => {
                 className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3"
                 role="group"
                 aria-labelledby="wizard-step-title"
+                aria-describedby={errors[step.id] ? `wizard-error-${step.id}` : undefined}
               >
-                {step.options.map(({ value, label }) => {
+                {step.options.map(({ value, label }, index) => {
                   const isSelected = field.value === value;
                   return (
                     <motion.button
                       key={value}
+                      ref={index === 0 ? field.ref : undefined}
                       type="button"
                       whileTap={{ scale: 0.98 }}
                       onClick={() => field.onChange(value)}
@@ -174,8 +202,14 @@ const ProfileForm = ({ onSubmit, initialData }) => {
             name={step.id}
             control={control}
             render={({ field }) => (
-              <div className="grid grid-cols-2 gap-3 sm:gap-4" role="group" aria-labelledby="wizard-step-title">
+              <div
+                className="grid grid-cols-2 gap-3 sm:gap-4"
+                role="group"
+                aria-labelledby="wizard-step-title"
+                aria-describedby={errors[step.id] ? `wizard-error-${step.id}` : undefined}
+              >
                 <motion.button
+                  ref={field.ref}
                   type="button"
                   whileTap={{ scale: 0.98 }}
                   onClick={() => field.onChange(true)}
@@ -230,7 +264,11 @@ const ProfileForm = ({ onSubmit, initialData }) => {
               <div className="w-full">
                 <input
                   type={step.type}
+                  inputMode={step.id === 'monthly_income' ? 'numeric' : undefined}
                   placeholder={step.placeholderKey ? t(step.placeholderKey) : undefined}
+                  aria-labelledby="wizard-step-title"
+                  aria-invalid={Boolean(errors[step.id])}
+                  aria-describedby={errors[step.id] ? `wizard-error-${step.id}` : undefined}
                   {...field}
                   onChange={e => {
                     const val = step.type === 'number' ? (e.target.value ? Number(e.target.value) : '') : e.target.value;
@@ -258,21 +296,85 @@ const ProfileForm = ({ onSubmit, initialData }) => {
               const isTyping = query.trim().length > 0;
               const filtered = INDIAN_STATES
                 .filter(s => s.toLowerCase().includes(query.toLowerCase()));
+              const suggestionsVisible = isStateSuggestionsOpen
+                && isTyping
+                && filtered.length > 0
+                && !INDIAN_STATES.includes(field.value);
+
+              const selectState = (state) => {
+                field.onChange(state);
+                setIsStateSuggestionsOpen(false);
+                setActiveStateOption(-1);
+              };
 
               return (
                 <div className="relative w-full">
                   <input
                     type="text"
+                    ref={field.ref}
                     placeholder={step.placeholderKey ? t(step.placeholderKey) : undefined}
+                    aria-labelledby="wizard-step-title"
+                    aria-invalid={Boolean(errors[step.id])}
+                    aria-describedby={errors[step.id] ? `wizard-error-${step.id}` : undefined}
+                    role="combobox"
+                    aria-autocomplete="list"
+                    aria-expanded={suggestionsVisible}
+                    aria-controls={suggestionsVisible ? 'state-suggestions' : undefined}
+                    aria-activedescendant={
+                      suggestionsVisible && activeStateOption >= 0
+                        ? `state-option-${activeStateOption}`
+                        : undefined
+                    }
                     value={query}
                     autoComplete="off"
-                    onChange={e => field.onChange(e.target.value)}
+                    onChange={e => {
+                      field.onChange(e.target.value);
+                      setIsStateSuggestionsOpen(true);
+                      setActiveStateOption(-1);
+                    }}
+                    onFocus={() => {
+                      if (isTyping && filtered.length > 0 && !INDIAN_STATES.includes(field.value)) {
+                        setIsStateSuggestionsOpen(true);
+                      }
+                    }}
+                    onBlur={() => {
+                      setIsStateSuggestionsOpen(false);
+                      setActiveStateOption(-1);
+                    }}
                     onKeyDown={(e) => {
+                      if (
+                        (e.key === 'ArrowDown' || e.key === 'ArrowUp')
+                        && isTyping
+                        && filtered.length > 0
+                        && !INDIAN_STATES.includes(field.value)
+                      ) {
+                        e.preventDefault();
+                        const direction = e.key === 'ArrowDown' ? 1 : -1;
+                        if (!suggestionsVisible) {
+                          setIsStateSuggestionsOpen(true);
+                          setActiveStateOption(direction === 1 ? 0 : filtered.length - 1);
+                        } else {
+                          setActiveStateOption((current) => {
+                            if (current < 0) return direction === 1 ? 0 : filtered.length - 1;
+                            return (current + direction + filtered.length) % filtered.length;
+                          });
+                        }
+                        return;
+                      }
+
+                      if (e.key === 'Escape' && suggestionsVisible) {
+                        e.preventDefault();
+                        setIsStateSuggestionsOpen(false);
+                        setActiveStateOption(-1);
+                        return;
+                      }
+
                       if (e.key === 'Enter' && !e.repeat) {
                         e.preventDefault();
-                        if (filtered.length > 0) {
-                          field.onChange(filtered[0]);
-                          setTimeout(() => handleNext(), 100);
+                        if (suggestionsVisible) {
+                          selectState(filtered[activeStateOption] || filtered[0]);
+                        } else {
+                          handleNext();
                         }
                       }
                     }}
@@ -290,7 +392,8 @@ const ProfileForm = ({ onSubmit, initialData }) => {
                           <button
                             key={opt}
                             type="button"
-                            onClick={() => field.onChange(opt)}
+                            onClick={() => selectState(opt)}
+                            aria-pressed={field.value === opt}
                             className={`px-2.5 py-1 rounded-xl border text-xs font-semibold transition-colors ${
                               field.value === opt
                                 ? 'bg-ink text-white border-ink'
@@ -305,19 +408,28 @@ const ProfileForm = ({ onSubmit, initialData }) => {
                   )}
 
                   {/* Filtered dropdown list */}
-                  {isTyping && filtered.length > 0 && !INDIAN_STATES.includes(field.value) && (
-                    <div className="absolute z-50 left-0 w-full mt-1 bg-white border border-line rounded-xl max-h-52 overflow-y-auto shadow-overlay">
-                      {filtered.map(opt => (
-                        <button
+                  {suggestionsVisible && (
+                    <div
+                      id="state-suggestions"
+                      role="listbox"
+                      className="absolute z-50 left-0 w-full mt-1 bg-white border border-line rounded-xl max-h-52 overflow-y-auto shadow-overlay"
+                    >
+                      {filtered.map((opt, index) => (
+                        <div
                           key={opt}
-                          type="button"
-                          onClick={() => field.onChange(opt)}
-                          className={`w-full text-left px-4 py-3 font-body text-sm border-b border-line last:border-b-0 transition-colors ${
-                            field.value === opt ? 'bg-ink text-white font-semibold' : 'text-ink hover:bg-surface'
+                          id={`state-option-${index}`}
+                          role="option"
+                          aria-selected={activeStateOption === index}
+                          onPointerDown={(event) => event.preventDefault()}
+                          onClick={() => selectState(opt)}
+                          className={`w-full text-left px-4 py-3 font-body text-sm border-b border-line last:border-b-0 transition-colors cursor-pointer ${
+                            activeStateOption === index
+                              ? 'bg-ink text-white font-semibold'
+                              : 'text-ink hover:bg-surface'
                           }`}
                         >
                           {opt}
-                        </button>
+                        </div>
                       ))}
                     </div>
                   )}
@@ -331,12 +443,38 @@ const ProfileForm = ({ onSubmit, initialData }) => {
     }
   };
 
-  const currentStepData = activeSteps[currentStep];
-  if (!currentStepData) return null;
-
-  const errorMessage = errors[currentStepData?.id]
-    ? t(`wizard.errors.${currentStepData.id}`)
-    : undefined;
+  const monthlyIncome = String(formValues.monthly_income ?? '').trim();
+  const reviewFields = [
+    { id: 'age', label: t('profile.age'), value: formValues.age },
+    {
+      id: 'monthly_income',
+      label: t('profile.income'),
+      value: monthlyIncome.startsWith('₹') ? monthlyIncome : `₹ ${monthlyIncome}`,
+    },
+    { id: 'state', label: t('profile.state'), value: formValues.state },
+    {
+      id: 'occupation',
+      label: t('profile.occupation'),
+      value: occupationLabel(formValues.occupation, i18n.language),
+    },
+    {
+      id: 'gender',
+      label: t('wizard.gender'),
+      value: genderLabel(formValues.gender, i18n.language),
+    },
+    {
+      id: 'has_land',
+      label: t('profile.land'),
+      value: formValues.has_land ? t('wizard.ownLand') : t('wizard.landless'),
+    },
+    ...(formValues.has_land
+      ? [{
+          id: 'land_size_acres',
+          label: t('profile.acres'),
+          value: t('checklist.acres', { count: formValues.land_size_acres }),
+        }]
+      : []),
+  ];
 
   return (
     <div className="w-full relative">
@@ -345,26 +483,30 @@ const ProfileForm = ({ onSubmit, initialData }) => {
         className="w-full h-1.5 bg-surface border border-line rounded-pill overflow-hidden mb-6"
         role="progressbar"
         aria-valuemin={1}
-        aria-valuemax={activeSteps.length}
+        aria-valuemax={totalSteps}
         aria-valuenow={currentStep + 1}
-        aria-label={t('wizard.stepOf', { current: currentStep + 1, total: activeSteps.length })}
+        aria-label={t('wizard.stepOf', { current: currentStep + 1, total: totalSteps })}
       >
         <motion.div
           className="h-full bg-ink rounded-pill"
           initial={{ width: 0 }}
-          animate={{ width: `${((currentStep + 1) / activeSteps.length) * 100}%` }}
+          animate={{ width: `${((currentStep + 1) / totalSteps) * 100}%` }}
           transition={{ type: 'spring', stiffness: 100, damping: 20 }}
         />
       </div>
 
       {/* Step Counter */}
       <div className="flex justify-between items-center mb-3">
-        <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-          {t('wizard.stepOf', { current: currentStep + 1, total: activeSteps.length })}
+        <span
+          className="text-xs font-semibold uppercase tracking-wider text-slate-500"
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {t('wizard.stepOf', { current: currentStep + 1, total: totalSteps })}
         </span>
         <span className="text-xs font-semibold text-eligible bg-eligible-soft px-2 py-0.5 rounded-pill">
           {t('wizard.percent', {
-            percent: Math.round(((currentStep + 1) / activeSteps.length) * 100),
+            percent: Math.round(((currentStep + 1) / totalSteps) * 100),
           })}
         </span>
       </div>
@@ -382,7 +524,50 @@ const ProfileForm = ({ onSubmit, initialData }) => {
           transition={{ duration: 0.2 }}
           className="w-full"
         >
-            <h2 id="wizard-step-title" className="font-display text-2xl font-bold mb-5 text-ink leading-snug">
+          {isReviewStep ? (
+            <>
+              <h2
+                ref={stepHeadingRef}
+                id="wizard-step-title"
+                tabIndex={-1}
+                className="font-display text-2xl font-bold mb-2 text-ink leading-snug focus:outline-2 focus:outline-offset-2 focus:outline-ink"
+              >
+                {t('wizard.reviewTitle')}
+              </h2>
+              <p className="text-sm text-slate-600 mb-5">
+                {t('wizard.reviewIntro')}
+              </p>
+              <dl className="divide-y divide-line rounded-xl border border-line bg-white">
+                {reviewFields.map(({ id, label, value }) => (
+                  <div key={id} className="flex items-center justify-between gap-3 p-3">
+                    <div className="min-w-0">
+                      <dt className="text-xs font-semibold text-slate-500">{label}</dt>
+                      <dd className="text-sm font-medium text-ink mb-0 break-words">{value}</dd>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      className="shrink-0"
+                      aria-label={t('wizard.editAnswer', { answer: label })}
+                      onClick={() => {
+                        const stepIndex = activeSteps.findIndex(step => step.id === id);
+                        if (stepIndex !== -1) setCurrentStep(stepIndex);
+                      }}
+                    >
+                      {t('wizard.edit')}
+                    </Button>
+                  </div>
+                ))}
+              </dl>
+            </>
+          ) : (
+            <>
+            <h2
+              ref={stepHeadingRef}
+              id="wizard-step-title"
+              tabIndex={-1}
+              className="font-display text-2xl font-bold mb-5 text-ink leading-snug focus:outline-2 focus:outline-offset-2 focus:outline-ink"
+            >
               {t(currentStepData.titleKey)}
             </h2>
             
@@ -394,6 +579,7 @@ const ProfileForm = ({ onSubmit, initialData }) => {
             <AnimatePresence>
               {errorMessage && (
                 <motion.p
+                  id={`wizard-error-${currentStepData.id}`}
                   initial={{ opacity: 0, y: -4 }}
                   animate={{ opacity: 1, y: 0 }}
                   role="alert"
@@ -404,8 +590,44 @@ const ProfileForm = ({ onSubmit, initialData }) => {
                 </motion.p>
               )}
             </AnimatePresence>
+            </>
+          )}
         </motion.div>
       </div>
+
+      {suggestedLanguage && (
+        <div className="mt-4 rounded-xl border border-line bg-surface p-3 sm:p-4">
+          <p className="text-sm font-semibold text-ink mb-3" role="status" aria-live="polite">
+            {t('wizard.languageSuggestion', {
+              language: LANGUAGE_NAMES[suggestedLanguage],
+            })}
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              className="flex-1"
+              onClick={() => setSuggestedLanguage(null)}
+            >
+              {t('wizard.keepCurrentLanguage')}
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              className="flex-1"
+              onClick={() => {
+                localStorage.setItem('SARKARI_SAATHI_LANG', suggestedLanguage);
+                i18n.changeLanguage(suggestedLanguage);
+                setSuggestedLanguage(null);
+              }}
+            >
+              {t('wizard.switchLanguage', {
+                language: LANGUAGE_NAMES[suggestedLanguage],
+              })}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Navigation Controls */}
       <div className="flex gap-2.5 sm:gap-4 mt-6 pt-5 border-t border-line">
@@ -422,8 +644,8 @@ const ProfileForm = ({ onSubmit, initialData }) => {
           onClick={handleNext}
           className="flex-1"
         >
-          {currentStep === activeSteps.length - 1
-            ? `${t('wizard.submit')} ⚡`
+          {isReviewStep
+            ? `${t('wizard.submit')} →`
             : `${t('wizard.next')} →`}
         </Button>
       </div>

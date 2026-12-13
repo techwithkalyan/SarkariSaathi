@@ -33,12 +33,13 @@ def bundled_dataset_only(monkeypatch):
 
 @pytest.mark.parametrize("case", _load_cases(), ids=_case_id)
 def test_python_matches_the_shared_offline_fixture(case):
-    matched = matcher.match_schemes_for_profile(case["profile"], "en", top_k=20)
+    matched = matcher.match_schemes_for_profile(case["profile"], "en")
 
     assert [
         {"id": scheme["scheme_id"], "band": scheme["match_band"]} for scheme in matched
     ] == case["schemes"]
     assert matcher.near_miss_unlocks(case["profile"], matched) == case["unlock"]
+    assert matcher.almost_eligible_schemes(case["profile"], matched) == case["almost_eligible"]
 
 
 def test_fixture_exercises_several_unlock_rules():

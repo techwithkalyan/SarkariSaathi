@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, RotateCcw, PencilLine, Mic, ArrowUp, ClipboardList } from 'lucide-react';
 import ChatWindow from '../components/chat/ChatWindow';
+import AlmostEligibleSection from '../components/shared/AlmostEligibleSection';
+import BenefitsCalculator from '../components/shared/BenefitsCalculator';
 import { Button } from '../components/shared/Button';
 import { useAppStore } from '../store';
 import { useCheck } from '../hooks/useCheck';
@@ -37,13 +39,19 @@ const Results = () => {
     isTyping,
     matchedSchemes,
     unlock,
+    nearMisses = [],
     offline,
-    profile,
+    profile: primaryProfile,
+    resultProfile,
+    resultApplicant,
+    activeApplicant,
     addMessage,
     clearMessages,
     clearResults,
   } = useAppStore();
   const { runCheck } = useCheck();
+  const profile = resultProfile || activeApplicant?.profile || primaryProfile;
+  const applicant = resultApplicant || activeApplicant;
 
   const [inputValue, setInputValue] = useState('');
   const [isListening, setIsListening] = useState(false);
@@ -122,6 +130,7 @@ const Results = () => {
   };
 
   const profileChips = [
+    applicant?.label,
     profile.age,
     profile.state,
     profile.occupation && occupationLabel(profile.occupation, i18n.language),
@@ -159,7 +168,20 @@ const Results = () => {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <IconButton label={t('results.editAnswers')} onClick={() => navigate('/check')}>
+            {matchedSchemes.length > 0 && (
+              <Link
+                to="/checklist"
+                aria-label={t('results.checklist')}
+                title={t('results.checklist')}
+                className="tap-target w-8 h-8 min-w-8 min-h-8 rounded-pill flex items-center justify-center text-slate-500 hover:text-ink hover:bg-surface transition-colors"
+              >
+                <ClipboardList className="w-4 h-4" aria-hidden="true" />
+              </Link>
+            )}
+            <IconButton
+              label={t('results.editAnswers')}
+              onClick={() => navigate(applicant?.id ? `/check?member=${encodeURIComponent(applicant.id)}` : '/check')}
+            >
               <PencilLine className="w-4 h-4" aria-hidden="true" />
             </IconButton>
             <IconButton label={t('results.restart')} onClick={restart}>
@@ -169,33 +191,20 @@ const Results = () => {
         </div>
       </div>
 
-      {matchedSchemes.length > 0 && (
-        <div className="w-full border-b border-line bg-surface no-print">
-          <div className="container max-w-3xl py-2.5 flex flex-wrap items-center gap-3">
-            <p className="text-sm font-semibold text-ink mb-0">
-              {t('results.matched', { count: matchedSchemes.length })}
-            </p>
+      {(offline || unlockText) && (
+        <div className="container max-w-3xl pt-3 no-print">
+          <p className="text-xs text-slate-500 mb-0">
             {offline && (
-              <span className="rounded-pill border border-line-strong bg-white px-2.5 py-1 text-xs font-semibold text-slate-600">
-                {t('offline.badge')}
-              </span>
+              <span className="font-semibold text-slate-600">{t('offline.badge')}</span>
             )}
-            <Link
-              to="/checklist"
-              className="tap-target ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-line-strong bg-white text-sm font-semibold text-ink hover:border-ink transition-colors min-h-[38px]"
-            >
-              <ClipboardList className="w-4 h-4" aria-hidden="true" />
-              {t('results.checklist')}
-            </Link>
-          </div>
-          <div className="container max-w-3xl pb-2.5">
-            {unlockText && (
-              <p className="text-sm text-ink font-medium mb-2">{unlockText}</p>
-            )}
-            <p className="text-xs text-slate-500 mb-0">{t('results.notice')}</p>
-          </div>
+            {offline && unlockText && ' · '}
+            {unlockText}
+          </p>
         </div>
       )}
+
+      <AlmostEligibleSection schemes={nearMisses} />
+      <BenefitsCalculator matchedSchemes={matchedSchemes} profile={profile} />
 
       {!ready && messages.length === 0 ? (
         <div className="container max-w-3xl py-16 text-center">

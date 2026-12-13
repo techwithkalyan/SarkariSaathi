@@ -8,6 +8,8 @@ import { isProfileComplete } from '../utils/profile';
 import { formatReviewed } from '../constants/dataset';
 import { translateDocument } from '../constants/documentNames';
 import { occupationLabel } from '../constants/occupations';
+import { portalLink } from '../lib/matcher';
+import { documentGuidance } from '../utils/documentGuidance';
 
 /**
  * /checklist — one printable sheet of every document the matched schemes ask
@@ -30,8 +32,19 @@ const canonicalDocument = (document) =>
 const Checklist = () => {
   const { t, i18n } = useTranslation();
   const matchedSchemes = useAppStore((state) => state.matchedSchemes);
-  const profile = useAppStore((state) => state.profile);
+  const primaryProfile = useAppStore((state) => state.profile);
+  const resultProfile = useAppStore((state) => state.resultProfile);
+  const activeApplicant = useAppStore((state) => state.activeApplicant);
+  const resultApplicant = useAppStore((state) => state.resultApplicant);
+  const documentReadiness = useAppStore((state) => state.documentReadiness);
+  const setDocumentReady = useAppStore((state) => state.setDocumentReady);
   const isTyping = useAppStore((state) => state.isTyping);
+  const profile = resultProfile || activeApplicant?.profile || primaryProfile;
+  const applicant = resultApplicant || activeApplicant;
+  const applicantId = applicant?.id || 'primary';
+  const readyDocuments = new Set(
+    Array.isArray(documentReadiness[applicantId]) ? documentReadiness[applicantId] : [],
+  );
   const { runCheck } = useCheck();
   const autoRan = useRef(false);
   const [failed, setFailed] = useState(false);
@@ -60,16 +73,28 @@ const Checklist = () => {
       const name = scheme.name_en || scheme.name || 'Scheme';
       (scheme.required_documents || []).forEach((rawDocument) => {
         const document = canonicalDocument(rawDocument);
-        if (!grouped.has(document)) grouped.set(document, []);
+        if (!grouped.has(document)) grouped.set(document, { schemes: [], sources: [] });
         const owners = grouped.get(document);
-        if (!owners.includes(name)) owners.push(name);
+        if (!owners.schemes.includes(name)) owners.schemes.push(name);
+        const href = portalLink(scheme);
+        if (href && !owners.sources.some((source) => source.href === href)) {
+          try {
+            const url = new URL(href);
+            if (['http:', 'https:'].includes(url.protocol)) {
+              owners.sources.push({ href: url.href, host: url.hostname.replace(/^www\./, '') });
+            }
+          } catch {
+            // Invalid dataset links are omitted instead of shown as sources.
+          }
+        }
       });
     });
 
     return [...grouped.entries()]
-      .map(([document, schemes]) => ({ document, schemes }))
+      .map(([document, details]) => ({ document, ...details }))
       .sort((a, b) => a.document.localeCompare(b.document));
   }, [matchedSchemes]);
+  const missingDocuments = documents.filter(({ document }) => !readyDocuments.has(document));
 
   const today = new Date().toLocaleDateString(`${i18n.language}-IN`, {
     day: 'numeric', month: 'long', year: 'numeric',
@@ -150,6 +175,22 @@ const Checklist = () => {
               date: today,
             })}
           </p>
+          {applicant?.label && (
+            <p className="text-sm font-semibold text-ink mt-2 mb-0">
+              {t('checklist.forPerson', { person: applicant.label })}
+            </p>
+          )}
+          <p className={`mt-3 mb-0 rounded-xl px-3 py-2 text-sm font-semibold ${
+            documents.length > 0 && missingDocuments.length === 0
+              ? 'bg-eligible-soft text-eligible'
+              : 'bg-caution-soft text-caution'
+          }`} role="status">
+            {documents.length === 0
+              ? t('checklist.noneListed')
+              : missingDocuments.length === 0
+                ? t('checklist.readyToApply')
+                : t('checklist.documentsMissing', { count: missingDocuments.length })}
+          </p>
         </header>
 
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-sm mb-5">
@@ -174,15 +215,19 @@ const Checklist = () => {
         </h2>
 
         <ul className="space-y-0">
-          {documents.map(({ document, schemes }) => (
-            <li
-              key={document}
-              className="flex items-start gap-3 py-2.5 border-b border-line last:border-b-0 print-break"
-            >
+          {documents.map(({ document, schemes, sources }) => {
+            const guidance = documentGuidance(document, profile.state);
+            return (
+              <li
+                key={document}
+                className="flex items-start gap-3 py-2.5 border-b border-line last:border-b-0 print-break"
+              >
               <input
                 type="checkbox"
                 id={`doc-${document.replace(/\s+/g, '-').toLowerCase()}`}
                 className="mt-0.5 w-4 h-4 shrink-0 rounded border border-line-strong accent-ink"
+                checked={readyDocuments.has(document)}
+                onChange={(event) => setDocumentReady(applicantId, document, event.target.checked)}
               />
               <label
                 htmlFor={`doc-${document.replace(/\s+/g, '-').toLowerCase()}`}
@@ -194,15 +239,39 @@ const Checklist = () => {
                 <span className="block text-xs text-slate-500 mt-0.5">
                   {t('checklist.neededFor', { schemes: schemes.join(', ') })}
                 </span>
+                <span className="block text-xs text-slate-600 mt-1">
+                  <span className="font-semibold">{t('checklist.whereToGet')} </span>
+                  {t(guidance.key)}
+                  {guidance.stateService && (
+                    <> {t('checklist.stateService', { channel: guidance.stateService })}</>
+                  )}
+                </span>
+                {sources.length > 0 ? (
+                  <span className="block text-xs text-slate-500 mt-1">
+                    {t('checklist.officialInstructions')}{' '}
+                    {sources.map((source, index) => (
+                      <React.Fragment key={source.href}>
+                        {index > 0 && ', '}
+                        <a href={source.href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                          {source.host}
+                        </a>
+                      </React.Fragment>
+                    ))}
+                  </span>
+                ) : (
+                  <span className="block text-xs text-slate-500 mt-1">{t('checklist.issuerUnknown')}</span>
+                )}
               </label>
             </li>
-          ))}
+            );
+          })}
         </ul>
 
         <footer className="mt-6 pt-4 border-t border-line text-xs text-slate-500 leading-relaxed">
           <p className="mb-1">
             {t('checklist.note', { date: formatReviewed(i18n.language) })}
           </p>
+          <p className="mb-1">{t('checklist.sourceCaution')}</p>
           <p className="mb-0 flex items-center gap-1.5">
             <ClipboardList className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             {t('checklist.carry')}

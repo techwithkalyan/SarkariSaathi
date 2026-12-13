@@ -62,8 +62,9 @@ echo "  GCP_REGION   = ${REGION}"
 echo "  WIF_PROVIDER = ${WIF_PROVIDER}"
 echo "  DEPLOY_SA    = ${DEPLOY_SA}"
 echo "  RUNTIME_SA   = ${RUNTIME_SA}"
-echo "Secret:"
-echo "  GROQ_API_KEY = <your groq key>"
+echo "Secrets:"
+echo "  GEMINI_API_KEY = <your gemini key>  (primary)"
+echo "  GROQ_API_KEY   = <your groq key>    (fallback)"
 echo
 echo "If you have gh admin on the repo, set them with:"
 cat <<EOF
@@ -72,6 +73,7 @@ cat <<EOF
   gh variable set WIF_PROVIDER --repo ${REPO} --body "${WIF_PROVIDER}"
   gh variable set DEPLOY_SA    --repo ${REPO} --body "${DEPLOY_SA}"
   gh variable set RUNTIME_SA   --repo ${REPO} --body "${RUNTIME_SA}"
-  gh secret   set GROQ_API_KEY --repo ${REPO} --body "<your groq key>"
+  gh secret   set GEMINI_API_KEY --repo ${REPO} --body "<your gemini key>"
+  gh secret   set GROQ_API_KEY   --repo ${REPO} --body "<your groq key>"
 EOF
 echo "======================================================================"

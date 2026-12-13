@@ -12,15 +12,7 @@
     },
     "schemes": [
       {
-        "id": "rythu-bandhu-009",
-        "band": "strong"
-      },
-      {
         "id": "kisan-samman-002",
-        "band": "strong"
-      },
-      {
-        "id": "pm-jjby-010",
         "band": "strong"
       },
       {
@@ -28,11 +20,19 @@
         "band": "strong"
       },
       {
-        "id": "pm-mudra-015",
-        "band": "likely"
+        "id": "rythu-bandhu-009",
+        "band": "strong"
+      },
+      {
+        "id": "pm-jjby-010",
+        "band": "strong"
       },
       {
         "id": "standup-india-006",
+        "band": "likely"
+      },
+      {
+        "id": "pm-mudra-015",
         "band": "likely"
       }
     ],
@@ -40,7 +40,33 @@
       "rule": "income",
       "count": 4,
       "cap": 25000.0
-    }
+    },
+    "almost_eligible": [
+      {
+        "scheme_id": "atal-pension-012",
+        "name": "Atal Pension Yojana (APY)",
+        "reason": {
+          "rule": "income",
+          "cap": 25000.0
+        }
+      },
+      {
+        "scheme_id": "ayushman-bharat-003",
+        "name": "Ayushman Bharat PM-JAY",
+        "reason": {
+          "rule": "income",
+          "cap": 25000.0
+        }
+      },
+      {
+        "scheme_id": "nrega-011",
+        "name": "MGNREGA",
+        "reason": {
+          "rule": "income",
+          "cap": 10000.0
+        }
+      }
+    ]
   },
   {
     "profile": {
@@ -55,10 +81,6 @@
     },
     "schemes": [
       {
-        "id": "atal-pension-012",
-        "band": "strong"
-      },
-      {
         "id": "ayushman-bharat-003",
         "band": "strong"
       },
@@ -67,15 +89,19 @@
         "band": "strong"
       },
       {
+        "id": "atal-pension-012",
+        "band": "strong"
+      },
+      {
         "id": "nrega-011",
         "band": "likely"
       },
       {
-        "id": "pm-mudra-015",
+        "id": "standup-india-006",
         "band": "likely"
       },
       {
-        "id": "standup-india-006",
+        "id": "pm-mudra-015",
         "band": "likely"
       },
       {
@@ -86,7 +112,33 @@
     "unlock": {
       "rule": "land",
       "count": 3
-    }
+    },
+    "almost_eligible": [
+      {
+        "scheme_id": "pm-awas-001",
+        "name": "PM Awas Yojana (PMAY-G)",
+        "reason": {
+          "rule": "land"
+        }
+      },
+      {
+        "scheme_id": "kisan-samman-002",
+        "name": "PM Kisan Samman Nidhi",
+        "reason": {
+          "rule": "land"
+        }
+      },
+      {
+        "scheme_id": "pm-udaya-013",
+        "name": "PM UDAY",
+        "reason": {
+          "rule": "state",
+          "states": [
+            "Delhi"
+          ]
+        }
+      }
+    ]
   },
   {
     "profile": {
@@ -101,19 +153,19 @@
     },
     "schemes": [
       {
-        "id": "pm-jjby-010",
-        "band": "strong"
-      },
-      {
-        "id": "pm-mudra-015",
-        "band": "strong"
-      },
-      {
         "id": "pmmvy-005",
         "band": "strong"
       },
       {
         "id": "sukanya-samriddhi-007",
+        "band": "strong"
+      },
+      {
+        "id": "pm-jjby-010",
+        "band": "strong"
+      },
+      {
+        "id": "pm-mudra-015",
         "band": "strong"
       },
       {
@@ -132,7 +184,32 @@
     "unlock": {
       "rule": "land",
       "count": 3
-    }
+    },
+    "almost_eligible": [
+      {
+        "scheme_id": "nrega-011",
+        "name": "MGNREGA",
+        "reason": {
+          "rule": "income",
+          "cap": 10000.0
+        }
+      },
+      {
+        "scheme_id": "pm-svanidhi-004",
+        "name": "PM SVANidhi",
+        "reason": {
+          "rule": "income",
+          "cap": 10000.0
+        }
+      },
+      {
+        "scheme_id": "pm-awas-001",
+        "name": "PM Awas Yojana (PMAY-G)",
+        "reason": {
+          "rule": "land"
+        }
+      }
+    ]
   },
   {
     "profile": {
@@ -151,19 +228,19 @@
         "band": "strong"
       },
       {
-        "id": "ayushman-bharat-003",
-        "band": "likely"
-      },
-      {
         "id": "pm-awas-001",
         "band": "likely"
       },
       {
-        "id": "pm-mudra-015",
+        "id": "ayushman-bharat-003",
         "band": "likely"
       },
       {
         "id": "standup-india-006",
+        "band": "likely"
+      },
+      {
+        "id": "pm-mudra-015",
         "band": "likely"
       }
     ],
@@ -173,7 +250,35 @@
       "genders": [
         "Female"
       ]
-    }
+    },
+    "almost_eligible": [
+      {
+        "scheme_id": "nrega-011",
+        "name": "MGNREGA",
+        "reason": {
+          "rule": "income",
+          "cap": 10000.0
+        }
+      },
+      {
+        "scheme_id": "pm-svanidhi-004",
+        "name": "PM SVANidhi",
+        "reason": {
+          "rule": "income",
+          "cap": 10000.0
+        }
+      },
+      {
+        "scheme_id": "pm-udaya-013",
+        "name": "PM UDAY",
+        "reason": {
+          "rule": "state",
+          "states": [
+            "Delhi"
+          ]
+        }
+      }
+    ]
   },
   {
     "profile": {
@@ -192,18 +297,44 @@
         "band": "strong"
       },
       {
-        "id": "pm-mudra-015",
+        "id": "standup-india-006",
         "band": "likely"
       },
       {
-        "id": "standup-india-006",
+        "id": "pm-mudra-015",
         "band": "likely"
       }
     ],
     "unlock": {
       "rule": "land",
       "count": 3
-    }
+    },
+    "almost_eligible": [
+      {
+        "scheme_id": "atal-pension-012",
+        "name": "Atal Pension Yojana (APY)",
+        "reason": {
+          "rule": "income",
+          "cap": 25000.0
+        }
+      },
+      {
+        "scheme_id": "ayushman-bharat-003",
+        "name": "Ayushman Bharat PM-JAY",
+        "reason": {
+          "rule": "income",
+          "cap": 25000.0
+        }
+      },
+      {
+        "scheme_id": "nrega-011",
+        "name": "MGNREGA",
+        "reason": {
+          "rule": "income",
+          "cap": 10000.0
+        }
+      }
+    ]
   },
   {
     "profile": {
@@ -218,19 +349,19 @@
     },
     "schemes": [
       {
-        "id": "pm-jjby-010",
-        "band": "strong"
-      },
-      {
         "id": "sukanya-samriddhi-007",
         "band": "strong"
       },
       {
-        "id": "pm-mudra-015",
-        "band": "likely"
+        "id": "pm-jjby-010",
+        "band": "strong"
       },
       {
         "id": "standup-india-006",
+        "band": "likely"
+      },
+      {
+        "id": "pm-mudra-015",
         "band": "likely"
       }
     ],
@@ -238,7 +369,33 @@
       "rule": "income",
       "count": 3,
       "cap": 25000.0
-    }
+    },
+    "almost_eligible": [
+      {
+        "scheme_id": "atal-pension-012",
+        "name": "Atal Pension Yojana (APY)",
+        "reason": {
+          "rule": "income",
+          "cap": 25000.0
+        }
+      },
+      {
+        "scheme_id": "ayushman-bharat-003",
+        "name": "Ayushman Bharat PM-JAY",
+        "reason": {
+          "rule": "income",
+          "cap": 25000.0
+        }
+      },
+      {
+        "scheme_id": "nrega-011",
+        "name": "MGNREGA",
+        "reason": {
+          "rule": "income",
+          "cap": 10000.0
+        }
+      }
+    ]
   },
   {
     "profile": {
@@ -253,6 +410,10 @@
     },
     "schemes": [
       {
+        "id": "pm-awas-001",
+        "band": "strong"
+      },
+      {
         "id": "kisan-samman-002",
         "band": "strong"
       },
@@ -261,12 +422,12 @@
         "band": "strong"
       },
       {
-        "id": "pm-awas-001",
+        "id": "pm-jjby-010",
         "band": "strong"
       },
       {
-        "id": "pm-jjby-010",
-        "band": "strong"
+        "id": "standup-india-006",
+        "band": "likely"
       },
       {
         "id": "atal-pension-012",
@@ -275,17 +436,41 @@
       {
         "id": "pm-mudra-015",
         "band": "likely"
-      },
-      {
-        "id": "standup-india-006",
-        "band": "likely"
       }
     ],
     "unlock": {
       "rule": "income",
       "count": 2,
       "cap": 10000.0
-    }
+    },
+    "almost_eligible": [
+      {
+        "scheme_id": "nrega-011",
+        "name": "MGNREGA",
+        "reason": {
+          "rule": "income",
+          "cap": 10000.0
+        }
+      },
+      {
+        "scheme_id": "pm-svanidhi-004",
+        "name": "PM SVANidhi",
+        "reason": {
+          "rule": "income",
+          "cap": 10000.0
+        }
+      },
+      {
+        "scheme_id": "pm-udaya-013",
+        "name": "PM UDAY",
+        "reason": {
+          "rule": "state",
+          "states": [
+            "Delhi"
+          ]
+        }
+      }
+    ]
   },
   {
     "profile": {
@@ -315,7 +500,33 @@
     "unlock": {
       "rule": "land",
       "count": 3
-    }
+    },
+    "almost_eligible": [
+      {
+        "scheme_id": "ayushman-bharat-003",
+        "name": "Ayushman Bharat PM-JAY",
+        "reason": {
+          "rule": "income",
+          "cap": 25000.0
+        }
+      },
+      {
+        "scheme_id": "nrega-011",
+        "name": "MGNREGA",
+        "reason": {
+          "rule": "income",
+          "cap": 10000.0
+        }
+      },
+      {
+        "scheme_id": "pm-svanidhi-004",
+        "name": "PM SVANidhi",
+        "reason": {
+          "rule": "income",
+          "cap": 10000.0
+        }
+      }
+    ]
   },
   {
     "profile": {
@@ -331,15 +542,7 @@
     },
     "schemes": [
       {
-        "id": "atal-pension-012",
-        "band": "strong"
-      },
-      {
         "id": "ayushman-bharat-003",
-        "band": "strong"
-      },
-      {
-        "id": "nrega-011",
         "band": "strong"
       },
       {
@@ -347,7 +550,82 @@
         "band": "strong"
       },
       {
+        "id": "nrega-011",
+        "band": "strong"
+      },
+      {
+        "id": "atal-pension-012",
+        "band": "strong"
+      },
+      {
+        "id": "pm-svanidhi-004",
+        "band": "likely"
+      },
+      {
+        "id": "standup-india-006",
+        "band": "likely"
+      },
+      {
         "id": "pm-mudra-015",
+        "band": "likely"
+      }
+    ],
+    "unlock": {
+      "rule": "land",
+      "count": 3
+    },
+    "almost_eligible": [
+      {
+        "scheme_id": "pm-awas-001",
+        "name": "PM Awas Yojana (PMAY-G)",
+        "reason": {
+          "rule": "land"
+        }
+      },
+      {
+        "scheme_id": "kisan-samman-002",
+        "name": "PM Kisan Samman Nidhi",
+        "reason": {
+          "rule": "land"
+        }
+      },
+      {
+        "scheme_id": "pm-udaya-013",
+        "name": "PM UDAY",
+        "reason": {
+          "rule": "state",
+          "states": [
+            "Delhi"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "profile": {
+      "age": "25-35",
+      "monthly_income": "5000",
+      "state": "Bihar",
+      "occupation": "student",
+      "family_size": 1,
+      "has_land": false,
+      "land_size_acres": 0
+    },
+    "schemes": [
+      {
+        "id": "pm-jjby-010",
+        "band": "strong"
+      },
+      {
+        "id": "pmmvy-005",
+        "band": "likely"
+      },
+      {
+        "id": "sukanya-samriddhi-007",
+        "band": "likely"
+      },
+      {
+        "id": "ayushman-bharat-003",
         "band": "likely"
       },
       {
@@ -357,11 +635,49 @@
       {
         "id": "standup-india-006",
         "band": "likely"
+      },
+      {
+        "id": "nrega-011",
+        "band": "likely"
+      },
+      {
+        "id": "atal-pension-012",
+        "band": "likely"
+      },
+      {
+        "id": "pm-mudra-015",
+        "band": "likely"
       }
     ],
     "unlock": {
       "rule": "land",
       "count": 3
-    }
+    },
+    "almost_eligible": [
+      {
+        "scheme_id": "pm-awas-001",
+        "name": "PM Awas Yojana (PMAY-G)",
+        "reason": {
+          "rule": "land"
+        }
+      },
+      {
+        "scheme_id": "kisan-samman-002",
+        "name": "PM Kisan Samman Nidhi",
+        "reason": {
+          "rule": "land"
+        }
+      },
+      {
+        "scheme_id": "gruha-lakshmi-014",
+        "name": "Gruha Lakshmi Scheme (Karnataka)",
+        "reason": {
+          "rule": "state",
+          "states": [
+            "Karnataka"
+          ]
+        }
+      }
+    ]
   }
 ]

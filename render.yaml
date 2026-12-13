@@ -8,15 +8,22 @@ services:
     region: oregon
     rootDir: backend
     buildCommand: pip install --no-cache-dir -r requirements.txt
-    startCommand: uvicorn src.main:app --host 0.0.0.0 --port $PORT
+    startCommand: uvicorn src.main:app --host 0.0.0.0 --port $PORT --no-access-log
+    healthCheckPath: /ready
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.0
       - key: CORS_ORIGINS
-        value: "*"
+        value: "https://sarkarisathi-frontend.onrender.com,https://sarkarisaathi-687f1.web.app,https://sarkarisaathi-687f1.firebaseapp.com"
       # We set sync: false so Render prompts you for your API key securely
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3-flash-preview
       - key: GROQ_API_KEY
         sync: false
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
       # --- Firestore vector DB ---
       - key: GCP_PROJECT_ID
         value: sarkarisaathi-687f1

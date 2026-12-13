@@ -11,8 +11,10 @@ import {
 } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { UserCircle } from 'lucide-react';
+import { MotionConfig } from 'framer-motion';
 
 import './styles/globals.css';
+import { storage } from './services/storage';
 
 import Home from './pages/Home';
 import LanguageSwitcher from './components/shared/LanguageSwitcher';
@@ -80,6 +82,10 @@ const Shell = () => {
   useEffect(() => {
     document.documentElement.lang = i18n.language || 'en';
   }, [i18n.language]);
+
+  useEffect(() => {
+    storage.clearOldChatHistory();
+  }, []);
 
   return (
     <div
@@ -171,10 +177,12 @@ const Shell = () => {
 
 function App() {
   return (
-    <BrowserRouter>
-      <RouteChange />
-      <Shell />
-    </BrowserRouter>
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter>
+        <RouteChange />
+        <Shell />
+      </BrowserRouter>
+    </MotionConfig>
   );
 }
 

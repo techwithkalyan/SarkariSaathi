@@ -1,8 +1,10 @@
-"""The opening paragraph of a match set, written in code instead of by an LLM.
+"""The opening paragraph of a match set, built in code.
 
 Every fact in these templates comes from the matcher, so the sentence a citizen
 reads first can never claim a scheme, a language or a benefit the cards below do
-not show.
+not show. `writing.py` may ask a model to reword the paragraph; this text is
+what answers when no model is available and when the model's wording fails its
+checks.
 """
 
 TEMPLATES = {

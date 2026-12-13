@@ -3,16 +3,24 @@
 Semantic search now runs against **Firestore (Native mode) KNN** instead of a local
 ChromaDB store. Data lives in project `sarkarisaathi-687f1`, collections
 `schemes_<lang>` (en, hi, te, ta, kn, mr, ml, gu, or, pa, bn, ur, mni, as), each doc
-carrying a 384-dim `embedding` Vector field with a vector index.
+carrying a 384-dim `embedding` Vector field with a vector index, plus
+`embedding_model` and `embedding_revision` fields copied from the embedding
+metadata below.
 
 ## How it connects
 ```
-frontend (axios)  ->  backend /chat  ->  matcher.query_schemes()
-                                          -> firestore_client.find_nearest()  -> Firestore
+profile answers   ->  all bundled scheme rules (no vector cutoff)
+free-text question -> matcher.query_schemes() -> Firestore KNN
 ```
 - `backend/src/database/firestore_client.py` — the client (drop-in for the old chroma_client).
-- Query embeddings use ChromaDB's `DefaultEmbeddingFunction` (all-MiniLM-L6-v2, 384-dim),
-  the **same** model the stored vectors were built with — required or KNN results are wrong.
+- Both indexing and query embedding use the pinned Chroma ONNX
+  `all-MiniLM-L6-v2` model (384 dimensions), archive SHA-256
+  `913d7300ceae3b2dbc2c50d1de4baacab4be7b9380491c27fab7418616a16ec3`.
+- Store `embedding_model=all-MiniLM-L6-v2` and
+  `embedding_revision=sha256:913d7300ceae3b2dbc2c50d1de4baacab4be7b9380491c27fab7418616a16ec3`
+  on every Firestore vector document. Queries reject missing or mismatched
+  metadata and fall back to local term search. Verify/rebuild older vectors
+  before migrating them; do not label an unverified vector with this identity.
 - Full scheme details (documents, steps) still come from `database/schemes.json`.
 - Frontend needs **no** Firebase code; the DB is server-side only.
 
@@ -22,7 +30,7 @@ cd backend
 pip install -r requirements.txt
 export GOOGLE_APPLICATION_CREDENTIALS=/abs/path/to/firebase-sa.json
 export GCP_PROJECT_ID=sarkarisaathi-687f1
-uvicorn src.main:app --reload --port 8000
+uvicorn src.main:app --reload --no-access-log --port 8000
 ```
 
 ## Run with docker-compose (from repo root)

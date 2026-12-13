@@ -21,7 +21,11 @@ from src.eligibility import matcher  # noqa: E402
 # The cases describe the bundled-dataset path, the same one the browser takes.
 matcher.is_available = lambda: False
 
-from src.eligibility.matcher import match_schemes_for_profile, near_miss_unlocks  # noqa: E402
+from src.eligibility.matcher import (  # noqa: E402
+    almost_eligible_schemes,
+    match_schemes_for_profile,
+    near_miss_unlocks,
+)
 
 PROFILES = [
     {
@@ -69,13 +73,18 @@ PROFILES = [
         "occupation": "laborer", "gender": "Male", "family_size": 3,
         "has_land": False, "land_size_acres": 0, "is_disabled": True,
     },
+    {
+        "age": "25-35", "monthly_income": "5000", "state": "Bihar",
+        "occupation": "student", "family_size": 1,
+        "has_land": False, "land_size_acres": 0,
+    },
 ]
 
 
 def build_cases():
     cases = []
     for profile in PROFILES:
-        matched = match_schemes_for_profile(profile, "en", top_k=20)
+        matched = match_schemes_for_profile(profile, "en")
         cases.append({
             "profile": profile,
             "schemes": [
@@ -83,6 +92,7 @@ def build_cases():
                 for scheme in matched
             ],
             "unlock": near_miss_unlocks(profile, matched),
+            "almost_eligible": almost_eligible_schemes(profile, matched),
         })
     return cases
 

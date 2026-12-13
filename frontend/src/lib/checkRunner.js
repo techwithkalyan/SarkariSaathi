@@ -21,6 +21,14 @@ const offlineSummary = (schemes, profile, t) => {
   });
 };
 
+const safeErrorDetails = (error) => {
+  const details = {};
+  if (typeof error?.name === 'string') details.name = error.name;
+  if (typeof error?.code === 'string') details.code = error.code;
+  if (Number.isInteger(error?.response?.status)) details.status = error.response.status;
+  return details;
+};
+
 /**
  * Match on this device. Follow-up questions still need the server's intent
  * classification, so they come back as a sentence saying so rather than as a
@@ -28,14 +36,22 @@ const offlineSummary = (schemes, profile, t) => {
  */
 const fromDataset = async ({ profile, messageText, t, fallbackKey, log }) => {
   try {
-    const { schemes, unlock } = await offlineMatch(profile);
+    const { schemes, unlock, almostEligible } = await offlineMatch(profile);
 
     if (messageText) return { kind: 'message', botText: t('offline.followUp') };
 
     const summary = offlineSummary(schemes, profile, t);
-    return { kind: 'results', schemes, summary, unlock, offline: true, botText: summary };
+    return {
+      kind: 'results',
+      schemes,
+      summary,
+      unlock,
+      almostEligible,
+      offline: true,
+      botText: summary,
+    };
   } catch (error) {
-    log.error('Offline match failed:', error);
+    log.error('Offline match failed:', safeErrorDetails(error));
     return { kind: 'failed', botText: t(fallbackKey) };
   }
 };
@@ -68,7 +84,14 @@ export const resolveCheck = async ({
     const response = await send();
 
     if (response?.status === 'success') {
-      const { schemes = [], summary_local, summary_en, reply, unlock = null } = response.data || {};
+      const {
+        schemes = [],
+        summary_local,
+        summary_en,
+        reply,
+        unlock = null,
+        almost_eligible: almostEligible = [],
+      } = response.data || {};
 
       if (messageText) {
         // Follow-ups arrive as structured data and are written out here, in
@@ -78,15 +101,23 @@ export const resolveCheck = async ({
       }
 
       const summary = summary_local || summary_en || '';
-      return { kind: 'results', schemes, summary, unlock, offline: false, botText: summary };
+      return {
+        kind: 'results',
+        schemes,
+        summary,
+        unlock,
+        almostEligible,
+        offline: false,
+        botText: summary,
+      };
     }
 
     // The server's own error text is English and technical; keep it in the
     // console and answer from the dataset instead of showing it.
-    log.error('Chat error:', response?.error_message);
+    log.error('Chat error:', { status: response?.status });
     return dataset('messages.errorBody');
   } catch (error) {
-    log.error('API Error:', error);
+    log.error('API Error:', safeErrorDetails(error));
     return dataset(error?.response ? 'messages.errorBody' : 'messages.offlineBody');
   }
 };

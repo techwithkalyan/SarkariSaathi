@@ -2,12 +2,14 @@
 
 A citizen's question is classified into a small set of intents with keyword
 lists in each shipped language, and the answer is assembled from data the
-matcher already produced. Nothing is generated, so an answer can never come
-back in the wrong language, in an invented tone, or as placeholder text.
+matcher already produced. Nothing here is generated, so an answer can never
+come back in the wrong language, in an invented tone, or as placeholder text.
 
 The reply is returned as structured data (`reply`) and rendered by the frontend
 with the same dictionaries and document names the cards use, so translations
-have exactly one source.
+have exactly one source. The one exception is the `help` reply for a question
+none of these intents covers: `writing.py` may replace it with a checked answer
+written by a model, which the frontend renders as `text`.
 """
 
 # Keyword lists per intent, per language. Matching is case-insensitive and

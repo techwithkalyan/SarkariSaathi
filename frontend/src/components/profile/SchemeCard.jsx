@@ -1,9 +1,9 @@
 import React, { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronDown, ArrowUpRight } from 'lucide-react';
+import { Check, ChevronDown, ArrowUpRight } from 'lucide-react';
 import { formatCurrency } from '../../utils/formatters';
-import { formatReviewed } from '../../constants/dataset';
+import { DATA_SOURCE, formatReviewed } from '../../constants/dataset';
 import { translateDocument } from '../../constants/documentNames';
 import { occupationLabel } from '../../constants/occupations';
 import { genderLabel } from '../../constants/genders';
@@ -49,6 +49,29 @@ export const SchemeCard = ({ scheme }) => {
 
   const documents = Array.isArray(scheme.required_documents) ? scheme.required_documents : [];
   const steps = Array.isArray(scheme.steps_to_apply) ? scheme.steps_to_apply : [];
+  const applicationMode = scheme.application_mode
+    ? t(`card.applicationModes.${scheme.application_mode}`)
+    : '';
+  const applicationOffice = typeof scheme.application_office === 'string'
+    ? scheme.application_office.trim()
+    : '';
+  const processingTime = typeof scheme.processing_time === 'string'
+    ? scheme.processing_time.trim()
+    : '';
+  const applicationFee = Number.isFinite(scheme.application_fee)
+    ? scheme.application_fee === 0
+      ? t('card.noApplicationFee')
+      : formatCurrency(scheme.application_fee)
+    : typeof scheme.application_fee === 'string'
+      ? scheme.application_fee.trim()
+      : '';
+  const openingDate = (() => {
+    if (typeof scheme.application_opens_at !== 'string') return '';
+    const date = new Date(scheme.application_opens_at);
+    return Number.isNaN(date.getTime())
+      ? ''
+      : date.toLocaleDateString(`${i18n.language}-IN`, { day: 'numeric', month: 'long', year: 'numeric' });
+  })();
   const stateList = Array.isArray(scheme.state_list) && scheme.state_list.length
     ? scheme.state_list
     : ['all'];
@@ -75,6 +98,7 @@ export const SchemeCard = ({ scheme }) => {
       case 'state_all': return t('card.reasons.stateAll');
       case 'state_scheme': return t('card.reasons.stateScheme', { state: fact.state });
       case 'land': return t('card.reasons.land');
+      case 'gender_unverified': return t('card.reasons.genderUnverified');
       case 'gender':
         return t('card.reasons.gender', {
           genders: (fact.genders || []).map((value) => genderLabel(value, i18n.language)).join(' / '),
@@ -86,14 +110,17 @@ export const SchemeCard = ({ scheme }) => {
     ? facts.map(factText).filter(Boolean)
     : (Array.isArray(scheme.match_reasons) ? scheme.match_reasons : []);
 
-  // Provenance: the host of the official portal, only when the scheme has one.
-  const portalHost = (() => {
+  const portal = (() => {
     try {
-      return scheme.apply_link
-        ? new URL(scheme.apply_link).hostname.replace(/^www\./, '')
-        : '';
+      if (!scheme.apply_link) return null;
+      const url = new URL(scheme.apply_link);
+      if (!['http:', 'https:'].includes(url.protocol)) return null;
+      return {
+        href: url.href,
+        host: url.hostname.replace(/^www\./, ''),
+      };
     } catch {
-      return '';
+      return null;
     }
   })();
 
@@ -146,10 +173,17 @@ export const SchemeCard = ({ scheme }) => {
       )}
 
       {reasons.length > 0 && (
-        <p className="mt-2 mb-0 text-xs text-slate-500">
-          <span className="font-semibold text-slate-600">{t('card.why')}:</span>{' '}
-          {reasons.slice(0, 3).join(' · ')}
-        </p>
+        <div className="mt-4 rounded-xl border border-line bg-surface px-3.5 py-3">
+          <h5 className="text-xs font-semibold text-slate-700 mb-2">{t('card.why')}</h5>
+          <ul className="space-y-1.5">
+            {reasons.map((reason, index) => (
+              <li key={`${index}-${reason}`} className="flex items-start gap-2 text-xs leading-relaxed text-slate-600">
+                <Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-eligible" aria-hidden="true" />
+                <span>{reason}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
 
       {documents.length > 0 && (
@@ -188,9 +222,9 @@ export const SchemeCard = ({ scheme }) => {
           />
         </button>
 
-        {scheme.apply_link ? (
+        {portal ? (
           <a
-            href={scheme.apply_link}
+            href={portal.href}
             target="_blank"
             rel="noopener noreferrer"
             className="tap-target sm:ml-auto inline-flex items-center gap-1.5 px-3.5 py-2 bg-ink text-white text-xs uppercase tracking-wider font-semibold hover:bg-slate-800 transition-colors rounded-xl min-h-[38px]"
@@ -205,11 +239,25 @@ export const SchemeCard = ({ scheme }) => {
         )}
       </div>
 
-      {portalHost && (
-        <p className="mt-2 mb-0 text-xs text-slate-500">
-          {t('card.source', { host: portalHost, date: formatReviewed(i18n.language) })}
-        </p>
-      )}
+      <p className="mt-2 mb-0 text-xs text-slate-500">
+        {portal && (
+          <>
+            <span>{t('card.portal')}: </span>
+            <a
+              href={portal.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 hover:text-ink"
+            >
+              {portal.host}
+            </a>
+            <span aria-hidden="true"> · </span>
+          </>
+        )}
+        {t('card.rulesReviewed', { date: formatReviewed(i18n.language) })}
+        <span aria-hidden="true"> · </span>
+        {t('card.source', { source: DATA_SOURCE })}
+      </p>
 
       <AnimatePresence initial={false}>
         {expanded && (
@@ -239,6 +287,31 @@ export const SchemeCard = ({ scheme }) => {
               <div>
                 <SectionLabel>{t('card.howToApply')}</SectionLabel>
 
+                {applicationMode && (
+                  <p className="mb-2 inline-flex rounded-pill border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-slate-700">
+                    {t('card.applicationRoute', { mode: applicationMode })}
+                  </p>
+                )}
+
+                {(applicationOffice || processingTime || applicationFee || openingDate) && (
+                  <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 mb-3 text-xs">
+                    {applicationOffice && (
+                      <div><dt className="inline font-semibold">{t('card.applicationOffice')}: </dt><dd className="inline">{applicationOffice}</dd></div>
+                    )}
+                    {openingDate && (
+                      <div><dt className="inline font-semibold">{t('card.applicationOpens')}: </dt><dd className="inline">{openingDate}</dd></div>
+                    )}
+                    <div>
+                      <dt className="inline font-semibold">{t('card.applicationFee')}: </dt>
+                      <dd className="inline">{applicationFee || t('card.notListed')}</dd>
+                    </div>
+                    <div>
+                      <dt className="inline font-semibold">{t('card.processingTime')}: </dt>
+                      <dd className="inline">{processingTime || t('card.notListed')}</dd>
+                    </div>
+                  </dl>
+                )}
+
                 {steps.length > 0 ? (
                   <ol className="space-y-2">
                     {steps.map((step, idx) => {
@@ -249,13 +322,32 @@ export const SchemeCard = ({ scheme }) => {
                         typeof step === 'string'
                           ? step
                           : localStep || step.action_en || step.action_local;
+                      let stepHref = '';
+                      try {
+                        const url = new URL(step?.link);
+                        if (['http:', 'https:'].includes(url.protocol)) stepHref = url.href;
+                      } catch {
+                        stepHref = '';
+                      }
 
                       return (
                         <li key={idx} className="flex gap-2.5 items-start">
                           <span className="font-mono text-xs text-slate-500 w-5 shrink-0 mt-0.5">
                             {String((typeof step === 'object' && step.step) || idx + 1).padStart(2, '0')}
                           </span>
-                          <span className="text-sm text-slate-700">{action}</span>
+                          <span className="text-sm text-slate-700">
+                            {action}
+                            {stepHref && (
+                              <a
+                                href={stepHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="ml-1 underline underline-offset-2"
+                              >
+                                {t('card.openStepLink')}
+                              </a>
+                            )}
+                          </span>
                         </li>
                       );
                     })}
@@ -263,6 +355,11 @@ export const SchemeCard = ({ scheme }) => {
                 ) : (
                   <p className="text-sm text-slate-600 italic">
                     {t('card.applyFallback')}
+                  </p>
+                )}
+                {!(processingTime && applicationFee) && (
+                  <p className="mt-3 mb-0 text-xs leading-relaxed text-slate-500">
+                    {t('card.feesAndTimingUnknown')}
                   </p>
                 )}
               </div>

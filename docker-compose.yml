@@ -8,7 +8,10 @@ services:
     ports:
       - "8000:8000"
     environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3-flash-preview}
       - GROQ_API_KEY=${GROQ_API_KEY}
+      - GROQ_MODEL=${GROQ_MODEL:-llama-3.3-70b-versatile}
       - GCP_PROJECT_ID=${GCP_PROJECT_ID:-sarkarisaathi-687f1}
       - FIRESTORE_DATABASE=${FIRESTORE_DATABASE:-(default)}
       - GOOGLE_APPLICATION_CREDENTIALS=/app/secrets/firebase-sa.json

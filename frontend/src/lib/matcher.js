@@ -20,6 +20,9 @@ export const INCOME_BUCKET_CAPS = {
 
 // Wizard age groups -> (youngest, oldest) someone in that group can be.
 export const AGE_BUCKETS = {
+  '0-5': [0, 5],
+  '6-12': [6, 12],
+  '13-17': [13, 17],
   '18-25': [18, 25],
   '25-35': [25, 35],
   '35-50': [35, 50],
@@ -88,14 +91,13 @@ export const ageBounds = (profile = {}) => {
   return null;
 };
 
-/** The single rule that rejects this scheme, or null when it passes. */
-export const rejectionReason = (scheme, profile = {}) => {
+function* rejectionReasonCandidates(scheme, profile = {}) {
   const rules = rulesOf(scheme);
-  if (!Object.keys(rules).length) return null; // no written rules, everyone is eligible
+  if (!Object.keys(rules).length) return; // no written rules, everyone is eligible
 
-  if (rules.has_land && !profile.has_land) return { rule: 'land' };
+  if (rules.has_land && !profile.has_land) yield { rule: 'land' };
 
-  if (rules.is_disabled && !profile.is_disabled) return { rule: 'disability' };
+  if (rules.is_disabled && !profile.is_disabled) yield { rule: 'disability' };
 
   // State-reserved scheme: only offered to residents of the listed states.
   // Official English state names are kept as published; only the comparison is
@@ -104,7 +106,7 @@ export const rejectionReason = (scheme, profile = {}) => {
   const schemeStates = rawStates.map((state) => String(state).trim().toLowerCase());
   const userState = lower(profile.state || '');
   if (!schemeStates.includes('all') && userState && !schemeStates.includes(userState)) {
-    return {
+    yield {
       rule: 'state',
       states: rawStates.map(String).filter((state) => state.toLowerCase() !== 'all'),
     };
@@ -115,14 +117,14 @@ export const rejectionReason = (scheme, profile = {}) => {
   const schemeGenders = rawGenders.map((gender) => String(gender).trim().toLowerCase());
   const userGender = lower(profile.gender || '');
   if (schemeGenders.length && userGender && !schemeGenders.includes(userGender)) {
-    return { rule: 'gender', genders: rawGenders.map((gender) => capitalize(String(gender))) };
+    yield { rule: 'gender', genders: rawGenders.map((gender) => capitalize(String(gender))) };
   }
 
   // Income ceiling: a household above the cap for a below-poverty-line scheme
   // must not see that scheme at all.
   const cap = incomeCap(rules);
   const income = parseIncome(profile.monthly_income);
-  if (cap !== null && income !== null && income > cap) return { rule: 'income', cap };
+  if (cap !== null && income !== null && income > cap) yield { rule: 'income', cap };
 
   // Statutory age window: only drop when the whole age group is outside it.
   const bounds = ageBounds(profile);
@@ -131,15 +133,21 @@ export const rejectionReason = (scheme, profile = {}) => {
     const ageMin = rules.age_min;
     const ageMax = rules.age_max;
     if (ageMin !== null && ageMin !== undefined && oldest < ageMin) {
-      return { rule: 'age', min: ageMin, max: ageMax ?? null };
-    }
-    if (ageMax !== null && ageMax !== undefined && youngest > ageMax) {
-      return { rule: 'age', min: ageMin ?? null, max: ageMax };
+      yield { rule: 'age', min: ageMin, max: ageMax ?? null };
+    } else if (ageMax !== null && ageMax !== undefined && youngest > ageMax) {
+      yield { rule: 'age', min: ageMin ?? null, max: ageMax };
     }
   }
 
-  return null;
-};
+}
+
+/** Every recorded hard rule this profile fails for the scheme. */
+export const rejectionReasons = (scheme, profile = {}) =>
+  Array.from(rejectionReasonCandidates(scheme, profile));
+
+/** The first rule that rejects the scheme, preserving the existing check order. */
+export const rejectionReason = (scheme, profile = {}) =>
+  rejectionReasonCandidates(scheme, profile).next().value || null;
 
 /** 0..1 fit against the scheme's income ceiling (1 when it has none). */
 export const incomeMatchScore = (scheme, profile = {}) => {
@@ -193,17 +201,30 @@ export const calculateMatchDetails = (scheme, profile = {}) => {
   const ageFit = ageMatchScore(scheme, profile);
   const occupationMatch = checkOccupationMatch(scheme, profile);
   const stateMatch = checkStateMatch(scheme, profile);
+  const genders = (rulesOf(scheme).gender || []).map((gender) => lower(gender));
+  const genderMatch = !genders.length || genders.includes(lower(profile.gender || ''));
 
-  // Income 35 / occupation 25 / state 15 / age 15
+  // Income 35 / occupation 25 / state 15 / age 15 / gender 10
   const score =
-    (35 * incomeFit + 25 * Number(occupationMatch) + 15 * Number(stateMatch) + 15 * ageFit) / 90;
+    (
+      35 * incomeFit
+      + 25 * Number(occupationMatch)
+      + 15 * Number(stateMatch)
+      + 15 * ageFit
+      + 10 * Number(genderMatch)
+    ) / 100;
 
-  // A factor scores 0 only when it is out of range, and rejection already
-  // removed those schemes, so "fully met" is the only thing to count.
-  const fullConditions = [incomeFit >= 1, ageFit >= 1, occupationMatch, stateMatch].filter(Boolean).length;
+  // Hard failures were already removed, so this counts confirmed fit only.
+  const fullConditions = [
+    incomeFit >= 1,
+    ageFit >= 1,
+    occupationMatch,
+    stateMatch,
+    genderMatch,
+  ].filter(Boolean).length;
 
   let band = 'check';
-  if (fullConditions === 4) band = 'strong';
+  if (fullConditions === 5) band = 'strong';
   else if (fullConditions >= 2) band = 'likely';
 
   return { score, band };
@@ -243,7 +264,10 @@ export const describeMatchFacts = (scheme, profile = {}) => {
   if (rules.has_land) facts.push({ rule: 'land' });
 
   const genders = rules.gender || [];
-  if (genders.length) facts.push({ rule: 'gender', genders });
+  if (genders.length) {
+    if (profile.gender) facts.push({ rule: 'gender', genders });
+    else facts.push({ rule: 'gender_unverified' });
+  }
 
   return facts;
 };
@@ -264,6 +288,7 @@ const schemeDetails = (scheme) => ({
   name_local: scheme.name || 'Unknown Scheme',
   description_en: scheme.description || '',
   state_list: scheme.state_list || ['all'],
+  application_mode: scheme.application_mode || '',
   benefit_amount: scheme.benefit_amount || 'Varies',
   eligibility_match_score: 0,
   required_documents: scheme.required_documents || ['Aadhaar', 'Bank Account'],
@@ -343,18 +368,47 @@ export const nearMissUnlocks = (profile, matchedSchemes = [], schemes = []) => {
   return ordered[0] || null;
 };
 
+/** Schemes blocked by exactly one recorded hard eligibility rule. */
+export const almostEligibleSchemes = (
+  profile,
+  matchedSchemes = [],
+  schemes = [],
+  limit = 3,
+) => {
+  const matchedIds = new Set(
+    matchedSchemes.map((scheme) => scheme.scheme_id || scheme.id),
+  );
+  const candidates = (schemes || [])
+    .filter((scheme) => scheme.scheme_id && !matchedIds.has(scheme.scheme_id))
+    .map((scheme) => ({
+      scheme,
+      reasons: rejectionReasons(scheme, profile),
+    }))
+    .filter(({ reasons }) => reasons.length === 1)
+    .map(({ scheme, reasons }) => ({
+      scheme_id: scheme.scheme_id,
+      name: scheme.name || '',
+      reason: reasons[0],
+    }));
+
+  candidates.sort((a, b) => {
+    const priority = UNLOCK_PRIORITY.indexOf(a.reason.rule) - UNLOCK_PRIORITY.indexOf(b.reason.rule);
+    if (priority !== 0) return priority;
+    const leftName = a.name.toLowerCase();
+    const rightName = b.name.toLowerCase();
+    if (leftName !== rightName) return leftName < rightName ? -1 : 1;
+    return a.scheme_id.localeCompare(b.scheme_id);
+  });
+  return candidates.slice(0, Math.max(0, limit));
+};
+
 /**
  * Every scheme this profile qualifies for, scored the way the backend scores
  * it, with the same response fields the cards read.
  */
-export const matchSchemesForProfile = (schemes, profile = {}, { topK = 20 } = {}) => {
-  const query = `${pyString(profile.occupation)} ${pyString(profile.state)} ${pyString(profile.age)}`;
-  const ids = localSchemeSearch(schemes, query, 50);
-  const byId = new Map((schemes || []).map((scheme) => [scheme.scheme_id, scheme]));
-
+export const matchSchemesForProfile = (schemes, profile = {}) => {
   const matched = [];
-  ids.forEach((id) => {
-    const raw = byId.get(id);
+  (schemes || []).forEach((raw) => {
     if (!raw || rejectionReason(raw, profile) !== null) return;
 
     const details = schemeDetails(raw);
@@ -369,5 +423,5 @@ export const matchSchemesForProfile = (schemes, profile = {}, { topK = 20 } = {}
   });
 
   matched.sort((a, b) => b.eligibility_match_score - a.eligibility_match_score);
-  return matched.slice(0, topK);
+  return matched;
 };

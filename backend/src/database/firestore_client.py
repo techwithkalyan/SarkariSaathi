@@ -5,14 +5,21 @@ Drop-in replacement for chroma_client: same public functions / return shapes,
 but semantic search runs against Firestore KNN (find_nearest) over the
 `schemes_<lang>` collections that were migrated from ChromaDB.
 
-Embeddings reuse ChromaDB's DefaultEmbeddingFunction (all-MiniLM-L6-v2, 384-dim)
-so query vectors are byte-for-byte compatible with the stored vectors.
+Queries use the pinned all-MiniLM-L6-v2 ONNX model and verify its name and
+revision against metadata stored with each indexed vector.
 """
 import json
+import logging
 import os
 import time
 
 from src.config import settings
+from src.database.embedding_model import (
+    EmbeddingMetadataMismatch,
+    assert_embedding_metadata,
+    create_embedder,
+    embedding_metadata,
+)
 
 _db = None
 _embedder = None
@@ -23,30 +30,37 @@ _embedder = None
 # that cost. A real Firestore that starts working is picked up after this.
 _UNAVAILABLE_FOR_SECONDS = 300.0
 _retry_after = 0.0
+_unavailable_reason = None
+logger = logging.getLogger(__name__)
 
 
-def _mark_unavailable() -> None:
-    global _retry_after
+def _mark_unavailable(reason: str = "unknown") -> None:
+    global _retry_after, _unavailable_reason
     _retry_after = time.monotonic() + _UNAVAILABLE_FOR_SECONDS
+    _unavailable_reason = reason
+
+
+def vector_search_status() -> dict:
+    """Describe the selected vector-search path without probing external services."""
+    if time.monotonic() < _retry_after:
+        return {
+            "mode": "local_fallback",
+            "reason": _unavailable_reason or "backoff",
+        }
+    return {"mode": "firestore", "reason": None}
 
 
 def is_available() -> bool:
-    """False while backing off from a failed credential/probe attempt.
+    """Whether a Firestore attempt is allowed, based on the current backoff."""
 
-    Callers use this to skip the vector path entirely, so a local-only setup
-    neither imports the Firestore SDK nor resolves credentials per request.
-    """
-    if _db is not None:
-        return True
-    return time.monotonic() >= _retry_after
+    return vector_search_status()["mode"] == "firestore"
 
 
 def _get_embedder():
-    """Lazy singleton MiniLM-L6-v2 embedder (same model used to build the DB)."""
+    """Lazy singleton pinned MiniLM-L6-v2 embedder."""
     global _embedder
     if _embedder is None:
-        from chromadb.utils.embedding_functions import DefaultEmbeddingFunction
-        _embedder = DefaultEmbeddingFunction()
+        _embedder = create_embedder()
     return _embedder
 
 
@@ -79,8 +93,8 @@ def _get_db():
                 if settings.GOOGLE_APPLICATION_CREDENTIALS and not os.getenv("GOOGLE_APPLICATION_CREDENTIALS"):
                     os.environ["GOOGLE_APPLICATION_CREDENTIALS"] = settings.GOOGLE_APPLICATION_CREDENTIALS
                 _db = firestore.Client(project=project, database=database)
-        except Exception:
-            _mark_unavailable()
+        except Exception as exc:
+            _mark_unavailable(type(exc).__name__)
             raise
     return _db
 
@@ -95,10 +109,14 @@ async def init_firestore():
     try:
         _get_embedder()
         _get_db()
-        print("[firestore] client + embedder ready")
-    except Exception as e:                       # noqa: BLE001
-        _mark_unavailable()
-        print(f"[firestore] unavailable, using bundled schemes.json for now: {e}")
+        logger.info(json.dumps({"event": "firestore_initialized"}))
+    except Exception as exc:                       # noqa: BLE001
+        _mark_unavailable(type(exc).__name__)
+        logger.warning(json.dumps({
+            "event": "firestore_initialization_failed",
+            "reason": type(exc).__name__,
+            "fallback": "local",
+        }))
 
 
 def query_schemes(query_text: str, language: str, top_k: int = 10):
@@ -119,13 +137,19 @@ def query_schemes(query_text: str, language: str, top_k: int = 10):
               .find_nearest("embedding", qvec, distance_measure=measure, limit=top_k)
               .get()
         )
-    except Exception:
-        _mark_unavailable()
+    except Exception as exc:
+        _mark_unavailable(type(exc).__name__)
         raise
 
     ids, docs, metas = [], [], []
+    expected = embedding_metadata()
     for s in snaps:
         d = s.to_dict() or {}
+        try:
+            assert_embedding_metadata(d, f"Firestore vector {s.id}")
+        except EmbeddingMetadataMismatch:
+            _mark_unavailable("embedding_metadata_mismatch")
+            raise
         ids.append(s.id)
         docs.append(d.get("document", ""))
         metas.append({
@@ -133,37 +157,58 @@ def query_schemes(query_text: str, language: str, top_k: int = 10):
             "name": d.get("name", ""),
             "benefit_amount": d.get("benefit_amount", ""),
             "state_list": json.dumps(d.get("state_list", ["all"])),
+            **expected,
         })
 
     return {"ids": [ids], "documents": [docs], "metadatas": [metas]}
 
 
-def get_scheme_details(scheme_id: str, language: str) -> dict:
-    """Fetch full scheme details from the bundled schemes.json by ID (unchanged)."""
-    schemes_path = os.path.join(os.path.dirname(__file__), "schemes.json")
-    if not os.path.exists(schemes_path):
+def get_scheme_details(
+    scheme_id: str,
+    language: str,
+    scheme_data: dict | None = None,
+) -> dict:
+    """Build the client-facing detail record from an already-loaded scheme when possible."""
+    if scheme_data is None:
+        schemes_path = os.path.join(os.path.dirname(__file__), "schemes.json")
+        if not os.path.exists(schemes_path):
+            return {}
+
+        with open(schemes_path, "r", encoding="utf-8") as f:
+            schemes = json.load(f)
+        scheme_data = next(
+            (item for item in schemes if item.get("scheme_id") == scheme_id),
+            None,
+        )
+
+    if not scheme_data or scheme_data.get("scheme_id") != scheme_id:
         return {}
 
-    with open(schemes_path, "r", encoding="utf-8") as f:
-        schemes = json.load(f)
+    result = {
+        "scheme_id": scheme_id,
+        "name_en": scheme_data.get("name", "Unknown Scheme"),
+        "name_local": scheme_data.get("name", "Unknown Scheme"),
+        "description_en": scheme_data.get("description", ""),
+        "state_list": scheme_data.get("state_list", ["all"]),
+        "benefit_amount": scheme_data.get("benefit_amount", "Varies"),
+        "eligibility_match_score": 0.0,
+        "required_documents": scheme_data.get("required_documents", ["Aadhaar", "Bank Account"]),
+        "steps_to_apply": scheme_data.get("steps_to_apply", [
+            {"step": 1, "action_en": "Register online", "action_local": "Register online", "link": None}
+        ]),
+        "apply_link": "",
+        "state_specific": "",
+        "contact": {"Toll-free": "1800-000-0000"},
+    }
+    for field in (
+        "application_mode",
+        "application_office",
+        "application_fee",
+        "processing_time",
+        "application_opens_at",
+        "benefit_details",
+    ):
+        if field in scheme_data:
+            result[field] = scheme_data[field]
 
-    for scheme in schemes:
-        if scheme.get("scheme_id") == scheme_id:
-            return {
-                "scheme_id": scheme_id,
-                "name_en": scheme.get("name", "Unknown Scheme"),
-                "name_local": scheme.get("name", "Unknown Scheme"),
-                "description_en": scheme.get("description", ""),
-                "state_list": scheme.get("state_list", ["all"]),
-                "benefit_amount": scheme.get("benefit_amount", "Varies"),
-                "eligibility_match_score": 0.0,
-                "required_documents": scheme.get("required_documents", ["Aadhaar", "Bank Account"]),
-                "steps_to_apply": scheme.get("steps_to_apply", [
-                    {"step": 1, "action_en": "Register online", "action_local": "Register online", "link": None}
-                ]),
-                "apply_link": "",
-                "state_specific": "",
-                "contact": {"Toll-free": "1800-000-0000"},
-            }
-
-    return {}
+    return result

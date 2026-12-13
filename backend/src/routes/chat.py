@@ -1,9 +1,13 @@
+import json
+import logging
+
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from typing import Optional, Union
 from src.agent.graph import run_agent
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 class UserProfile(BaseModel):
     age: str  # "25-35" | "35-50" | "50-60" | "60+"
@@ -47,7 +51,7 @@ class ChatResponse(BaseModel):
     user_id: str
     language: str
     response_type: str  # "profile_confirmation" | "schemes_list" | "scheme_detail" | "error"
-    data: Optional[dict]  # { "schemes": [...], "total_matched": X, "summary_en": "...", "summary_local": "..." }
+    data: Optional[dict]  # Includes schemes, summaries, unlock, and almost_eligible.
     error_message: Optional[str] = None
 
 @router.post("/chat", response_model=ChatResponse)
@@ -73,12 +77,12 @@ async def chat_endpoint(request: ChatRequest) -> ChatResponse:
             error_message=None
         )
     
-    except Exception as e:
-        return ChatResponse(
-            status="error",
-            user_id=request.user_id,
-            language=request.language,
-            response_type="error",
-            data=None,
-            error_message=str(e)
-        )
+    except Exception as exc:
+        logger.error(json.dumps({
+            "event": "chat_request_failed",
+            "reason": type(exc).__name__,
+        }))
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to process chat request",
+        ) from None

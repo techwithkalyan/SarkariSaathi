@@ -2,7 +2,8 @@ import { translateDocument } from '../constants/documentNames';
 
 /* Follow-up answers arrive from the backend as structured data and are written
    out here, with the same dictionaries and document names the cards use. The
-   backend never sends prose, so an answer cannot arrive in another language. */
+   only prose the backend sends is a checked `text` reply (already in this
+   language, guarded server-side); everything else is rendered from data. */
 
 const money = (amount) => `₹${Number(amount).toLocaleString('en-IN')}`;
 
@@ -56,6 +57,11 @@ export const formatReply = (reply, t, language) => {
 
     case 'eligibility':
       return t('replies.eligibility', { count: reply.count });
+
+    case 'text':
+      // A question none of the coded answers covered: the backend's models
+      // wrote this in the interface language and it passed its checks there.
+      return reply.text || t('replies.help');
 
     case 'empty':
       return t('replies.empty');
