@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # SarkariSaathi — Government Schemes Discovery AI
 
 An AI assistant that finds what the government already owes you.
@@ -19,3 +20,6 @@ Backend: http://localhost:8000/health
 2. Run `docker-compose up`
 3. Frontend waits for backend to be healthy
 4. Test on http://localhost:3000
+=======
+# SarkariSaathi
+>>>>>>> 7c9e756141ad71946ed5b2c483a512bf134ae265
